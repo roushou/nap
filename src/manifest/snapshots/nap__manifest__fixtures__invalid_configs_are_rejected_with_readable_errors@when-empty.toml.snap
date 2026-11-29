@@ -1,0 +1,14 @@
+---
+source: src/manifest/fixtures.rs
+expression: render(&errors)
+input_file: tests/fixtures/invalid/when-empty.toml
+---
+  × rule `always`: expected a condition such as `{ disk-free = { below = "30GiB" } }`, found an empty table
+   ╭─[when-empty.toml:4:8]
+ 3 │ trigger = { every = "6h" }
+ 4 │ when = {}
+   ·        ──
+ 5 │ action = { exec = ["true"] }
+   ╰────
+
+`when-empty.toml` has 1 error

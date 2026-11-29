@@ -1,0 +1,4 @@
+[[rule]]
+name = "tagged"
+trigger = { kind = "interval", every = "6h" }
+action = { exec = ["true"] }

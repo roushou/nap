@@ -1,0 +1,4 @@
+[[rule]]
+name = "shell"
+trigger = "manual"
+action = { exec = "cargo clean && cargo sweep" }

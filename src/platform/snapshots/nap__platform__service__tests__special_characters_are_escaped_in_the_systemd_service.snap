@@ -1,0 +1,19 @@
+---
+source: src/platform/service.rs
+expression: "Service::systemd(Path::new(\"/home/nap/.config\")).unit(&awkward_spec())"
+---
+# Written by `nap service install`. The next install overwrites any changes.
+[Unit]
+Description=Nap rule scheduler
+
+[Service]
+ExecStart="/home/n&p/my <tools>/nap" "--config" "/home/n&p/50%% \"done\"/$$HOME/nap.toml" "daemon"
+Environment="PATH=/opt/a&b/bin:/weird%%path:/with \"quotes\"\\and$dollar"
+Environment="XDG_STATE_HOME=/home/n&p/state"
+Restart=on-failure
+RestartSec=10
+KillMode=mixed
+TimeoutStopSec=15
+
+[Install]
+WantedBy=default.target

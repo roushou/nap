@@ -1,0 +1,10 @@
+---
+source: tests/cli.rs
+expression: dry.stdout
+---
+rule `never` would run:
+  tool never
+its `when` condition does not hold right now:
+  ✗ disk-free of `[HOME]` is [FREE], wanted below 1B
+`nap run` ignores `when`; the scheduler would skip this rule right now
+dry run: nothing was run and nothing was recorded

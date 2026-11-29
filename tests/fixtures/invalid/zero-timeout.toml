@@ -1,0 +1,4 @@
+[[rule]]
+name = "instant"
+trigger = "manual"
+action = { exec = ["true"], timeout = "0s" }

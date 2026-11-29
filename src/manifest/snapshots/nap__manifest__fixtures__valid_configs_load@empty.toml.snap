@@ -1,0 +1,8 @@
+---
+source: src/manifest/fixtures.rs
+expression: loaded.config()
+input_file: tests/fixtures/valid/empty.toml
+---
+Config {
+    rules: [],
+}

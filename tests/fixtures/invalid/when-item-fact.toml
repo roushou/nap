@@ -1,0 +1,5 @@
+[[rule]]
+name = "stale"
+trigger = { every = "6h" }
+when = { age = { above = "14d" } }
+action = { exec = ["true"] }

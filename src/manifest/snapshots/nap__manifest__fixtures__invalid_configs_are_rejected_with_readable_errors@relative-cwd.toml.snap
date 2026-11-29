@@ -1,0 +1,13 @@
+---
+source: src/manifest/fixtures.rs
+expression: render(&errors)
+input_file: tests/fixtures/invalid/relative-cwd.toml
+---
+  × rule `here`: expected an absolute path or one starting with `~/`, found `code/project`
+   ╭─[relative-cwd.toml:4:35]
+ 3 │ trigger = "manual"
+ 4 │ action = { exec = ["true"], cwd = "code/project" }
+   ·                                   ──────────────
+   ╰────
+
+`relative-cwd.toml` has 1 error

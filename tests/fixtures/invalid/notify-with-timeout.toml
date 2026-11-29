@@ -1,0 +1,4 @@
+[[rule]]
+name = "ping"
+trigger = "manual"
+action = { notify = "ping", timeout = "5m" }

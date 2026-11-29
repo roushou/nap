@@ -1,0 +1,31 @@
+# One rule per trigger, and both kinds of action.
+
+[[rule]]
+name = "every"
+trigger = { every = "1h 30m" }
+action = { exec = ["true"] }
+
+[[rule]]
+name = "at"
+trigger = { at = "03:00" }
+action = { notify = "Good night", title = "Nap" }
+
+[[rule]]
+name = "watch"
+trigger = { watch = ["~/Downloads", "/var/tmp"] }
+action = {
+  exec = ["echo", "changed"],
+  cwd = "~",
+  timeout = "10s",
+  env = { LC_ALL = "C", NO_COLOR = "1" },
+}
+
+[[rule]]
+name = "login"
+trigger = "login"
+action = { notify = "Welcome back" }
+
+[[rule]]
+name = "manual"
+trigger = "manual"
+action = { exec = ["/bin/echo", "by hand"] }

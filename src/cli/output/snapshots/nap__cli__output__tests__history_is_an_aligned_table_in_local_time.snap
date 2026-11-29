@@ -1,0 +1,11 @@
+---
+source: src/cli/output/mod.rs
+expression: "history_table(&records, &zone)"
+---
+WHEN                 RULE                  WHY     TOOK    RESULT
+2026-11-28 19:22:03  reclaim-rust-targets  manual  1m 23s  ok
+2026-11-29 00:30:00  tidy                  manual  340ms   exit code 2
+2026-11-29 01:00:10  tidy                  manual  1.2s    killed by signal 9
+2026-11-29 07:00:00  reclaim-rust-targets  manual  30m 5s  timed out after 30m
+2026-11-29 08:00:00  tidy                  manual  4s      interrupted
+2026-11-29 09:00:00  hello                 manual  12ms    error: cannot start `nope`: No such file or directory (os error 2)

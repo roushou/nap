@@ -1,0 +1,4 @@
+[[rule]]
+name = "early"
+trigger = { at = "3am" }
+action = { exec = ["true"] }

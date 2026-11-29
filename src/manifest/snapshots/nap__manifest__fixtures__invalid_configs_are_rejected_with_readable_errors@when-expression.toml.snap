@@ -1,0 +1,14 @@
+---
+source: src/manifest/fixtures.rs
+expression: render(&errors)
+input_file: tests/fixtures/invalid/when-expression.toml
+---
+  × rule `low-disk`: expected a condition table like `{ disk-free = { below = "30GiB" } }`, found string "disk.free < 30GiB"
+   ╭─[when-expression.toml:4:8]
+ 3 │ trigger = { every = "6h" }
+ 4 │ when = "disk.free < 30GiB"
+   ·        ───────────────────
+ 5 │ action = { exec = ["true"] }
+   ╰────
+
+`when-expression.toml` has 1 error

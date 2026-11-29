@@ -1,0 +1,14 @@
+---
+source: src/manifest/fixtures.rs
+expression: render(&errors)
+input_file: tests/fixtures/invalid/relative-watch-path.toml
+---
+  × rule `downloads`: expected an absolute path or one starting with `~/`, found `Downloads`
+   ╭─[relative-watch-path.toml:3:37]
+ 2 │ name = "downloads"
+ 3 │ trigger = { watch = ["~/Documents", "Downloads"] }
+   ·                                     ───────────
+ 4 │ action = { exec = ["true"] }
+   ╰────
+
+`relative-watch-path.toml` has 1 error

@@ -1,0 +1,60 @@
+# git-cliff configuration: https://git-cliff.org/docs/configuration
+#
+# `git cliff -o CHANGELOG.md` regenerates the changelog; `git cliff --latest
+# --strip header` prints the notes of the latest tag, which the release
+# workflow uses as the GitHub Release body.
+
+[changelog]
+header = """
+# Changelog
+
+All notable changes to Nap are listed here. Versions follow [Semantic Versioning](https://semver.org).
+
+"""
+body = """
+{% if version %}\
+## [{{ version | trim_start_matches(pat="v") }}](https://github.com/roushou/nap/releases/tag/{{ version }}) - {{ timestamp | date(format="%Y-%m-%d") }}
+{% else %}\
+## Unreleased
+{% endif %}\
+{% for group, commits in commits | group_by(attribute="group") %}
+### {{ group | striptags | trim | upper_first }}
+{% for commit in commits %}
+- {% if commit.scope %}**{{ commit.scope }}**: {% endif %}\
+{% if commit.breaking %}[**breaking**] {% endif %}\
+{{ commit.message | upper_first }} ([{{ commit.id | truncate(length=7, end="") }}](https://github.com/roushou/nap/commit/{{ commit.id }}))\
+{% endfor %}
+{% endfor %}\n
+"""
+trim = true
+
+[git]
+conventional_commits = true
+# Commits that do not follow Conventional Commits are kept, under "Other".
+filter_unconventional = false
+split_commits = false
+protect_breaking_commits = true
+filter_commits = false
+tag_pattern = "v[0-9]+\\.[0-9]+\\.[0-9]+"
+topo_order = false
+sort_commits = "oldest"
+# The numeric prefixes order the sections; `striptags` hides them.
+commit_parsers = [
+  { message = "^chore\\(release\\)", skip = true },
+  { message = "^feat", group = "<!-- 0 -->Features" },
+  { message = "^fix", group = "<!-- 1 -->Bug fixes" },
+  { message = "^perf", group = "<!-- 2 -->Performance" },
+  { message = "^refactor", group = "<!-- 3 -->Refactoring" },
+  { message = "^doc", group = "<!-- 4 -->Documentation" },
+  { message = "^test", group = "<!-- 5 -->Tests" },
+  { message = "^(build|ci)", group = "<!-- 6 -->Build and CI" },
+  { message = "^chore", group = "<!-- 7 -->Chores" },
+  { message = ".*", group = "<!-- 8 -->Other" },
+]
+
+[bump]
+initial_tag = "v0.1.0"
+# Before 1.0, a breaking change bumps the minor version and a feature the
+# patch version.
+breaking_always_bump_major = false
+features_always_bump_minor = false

@@ -1,0 +1,13 @@
+---
+source: src/manifest/fixtures.rs
+expression: render(&errors)
+input_file: tests/fixtures/invalid/unknown-top-level-key.toml
+---
+  × unknown key `version`, expected `rule`
+   ╭─[unknown-top-level-key.toml:1:1]
+ 1 │ version = 1
+   · ───────
+ 2 │ 
+   ╰────
+
+`unknown-top-level-key.toml` has 1 error

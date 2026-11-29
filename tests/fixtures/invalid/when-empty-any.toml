@@ -1,0 +1,5 @@
+[[rule]]
+name = "either"
+trigger = { every = "6h" }
+when = { power = "ac", any = [] }
+action = { exec = ["true"] }

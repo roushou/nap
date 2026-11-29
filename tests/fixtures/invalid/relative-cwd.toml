@@ -1,0 +1,4 @@
+[[rule]]
+name = "here"
+trigger = "manual"
+action = { exec = ["true"], cwd = "code/project" }

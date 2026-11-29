@@ -1,0 +1,13 @@
+---
+source: src/manifest/fixtures.rs
+expression: render(&errors)
+input_file: tests/fixtures/invalid/exec-empty.toml
+---
+  × rule `noop`: expected a command like `["cargo", "clean"]`, found an empty array
+   ╭─[exec-empty.toml:4:19]
+ 3 │ trigger = "manual"
+ 4 │ action = { exec = [] }
+   ·                   ──
+   ╰────
+
+`exec-empty.toml` has 1 error

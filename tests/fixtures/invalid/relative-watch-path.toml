@@ -1,0 +1,4 @@
+[[rule]]
+name = "downloads"
+trigger = { watch = ["~/Documents", "Downloads"] }
+action = { exec = ["true"] }

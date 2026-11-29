@@ -1,0 +1,4 @@
+[[rule]]
+name = "numeric"
+trigger = { every = 6 }
+action = { exec = ["true"] }

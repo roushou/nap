@@ -1,0 +1,14 @@
+---
+source: src/manifest/fixtures.rs
+expression: render(&errors)
+input_file: tests/fixtures/invalid/bad-duration-unit.toml
+---
+  × rule `slow`: expected a duration like `6h` or `1h 30m`, found `6 fortnights`
+   ╭─[bad-duration-unit.toml:3:21]
+ 2 │ name = "slow"
+ 3 │ trigger = { every = "6 fortnights" }
+   ·                     ──────────────
+ 4 │ action = { exec = ["true"] }
+   ╰────
+
+`bad-duration-unit.toml` has 1 error

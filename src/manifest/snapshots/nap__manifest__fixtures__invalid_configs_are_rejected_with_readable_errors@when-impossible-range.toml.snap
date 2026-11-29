@@ -1,0 +1,14 @@
+---
+source: src/manifest/fixtures.rs
+expression: render(&errors)
+input_file: tests/fixtures/invalid/when-impossible-range.toml
+---
+  × rule `low-disk`: expected `above` to be less than `below`, found above `50GiB` and below `30GiB`, which nothing can be
+   ╭─[when-impossible-range.toml:4:22]
+ 3 │ trigger = { every = "6h" }
+ 4 │ when = { disk-free = { above = "50GiB", below = "30GiB" } }
+   ·                      ────────────────────────────────────
+ 5 │ action = { exec = ["true"] }
+   ╰────
+
+`when-impossible-range.toml` has 1 error

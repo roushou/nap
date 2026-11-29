@@ -1,0 +1,14 @@
+---
+source: src/manifest/fixtures.rs
+expression: render(&errors)
+input_file: tests/fixtures/invalid/when-no-relation.toml
+---
+  × rule `low-disk`: expected `below`, `above` or both, found neither
+   ╭─[when-no-relation.toml:4:22]
+ 3 │ trigger = { every = "6h" }
+ 4 │ when = { disk-free = { path = "~" } }
+   ·                      ──────────────
+ 5 │ action = { exec = ["true"] }
+   ╰────
+
+`when-no-relation.toml` has 1 error

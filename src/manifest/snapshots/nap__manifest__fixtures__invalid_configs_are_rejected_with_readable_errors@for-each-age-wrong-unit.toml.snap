@@ -1,0 +1,14 @@
+---
+source: src/manifest/fixtures.rs
+expression: render(&errors)
+input_file: tests/fixtures/invalid/for-each-age-wrong-unit.toml
+---
+  × rule `sweep`: expected a duration like `6h` or `1h 30m`, found `1GiB`
+   ╭─[for-each-age-wrong-unit.toml:6:29]
+ 5 │   dir = { under = "~/code", containing = "Cargo.toml" },
+ 6 │   where = { age = { above = "1GiB" } },
+   ·                             ──────
+ 7 │ }
+   ╰────
+
+`for-each-age-wrong-unit.toml` has 1 error

@@ -1,0 +1,8 @@
+[[rule]]
+name = "sweep"
+trigger = "manual"
+for-each = {
+  dir = { under = "~/code", containing = "Cargo.toml" },
+  where = { disk-free = { below = "30GiB" } },
+}
+action = { exec = ["cargo", "clean"] }

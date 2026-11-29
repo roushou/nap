@@ -1,0 +1,13 @@
+---
+source: src/manifest/fixtures.rs
+expression: render(&errors)
+input_file: tests/fixtures/invalid/notify-with-timeout.toml
+---
+  × rule `ping`: `timeout` only applies to `exec` actions, but this action is `notify`
+   ╭─[notify-with-timeout.toml:4:10]
+ 3 │ trigger = "manual"
+ 4 │ action = { notify = "ping", timeout = "5m" }
+   ·          ───────────────────────────────────
+   ╰────
+
+`notify-with-timeout.toml` has 1 error

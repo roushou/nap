@@ -1,0 +1,4 @@
+[[rule]]
+name = "greedy"
+trigger = { every = "6h", at = "03:00" }
+action = { exec = ["true"] }

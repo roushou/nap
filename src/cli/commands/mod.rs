@@ -1,0 +1,51 @@
+//! One module per `nap` subcommand. Each puts the lower layers together for
+//! one job and returns the exit code; `main` only picks which.
+
+pub mod check;
+pub mod daemon;
+pub mod history;
+pub mod run;
+pub mod schema;
+pub mod service;
+
+use std::io::{self, IsTerminal, Write};
+use std::process::ExitCode;
+
+use anyhow::Context;
+
+use crate::cli::output;
+use crate::env::Env;
+use crate::files::Files;
+use crate::manifest::{ConfigDiagnostic, LoadError, LoadedConfig};
+
+/// Loads the config, or reports why it is invalid and gives the exit code to
+/// stop with.
+fn load(files: &Files, env: &Env) -> anyhow::Result<Result<LoadedConfig, ExitCode>> {
+    let path = files.config()?;
+    match crate::manifest::load_file(&path) {
+        Ok(loaded) => Ok(Ok(loaded)),
+        Err(LoadError::Invalid(errors)) => Ok(Err(fail(env, errors.file(), errors.diagnostics()))),
+        Err(error @ LoadError::Read { .. }) => Err(error.into()),
+    }
+}
+
+/// Reports config problems on stderr and returns the failing exit code.
+fn fail(env: &Env, file: &str, diagnostics: &[ConfigDiagnostic]) -> ExitCode {
+    let color = io::stderr().is_terminal() && !env.no_color();
+    let count = diagnostics.len();
+    let noun = if count == 1 { "error" } else { "errors" };
+    eprint!("{}", output::diagnostics::render(diagnostics, color));
+    eprintln!("error: `{file}` has {count} {noun}");
+    ExitCode::FAILURE
+}
+
+/// Writes to stdout, treating a closed pipe (`nap history | head`) as
+/// success.
+fn print(text: &str) -> anyhow::Result<()> {
+    match io::stdout().lock().write_all(text.as_bytes()) {
+        Err(error) if error.kind() != io::ErrorKind::BrokenPipe => {
+            Err(error).context("cannot write to standard output")
+        }
+        _ => Ok(()),
+    }
+}

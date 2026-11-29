@@ -1,0 +1,4 @@
+[[rule]]
+name = "my rule"
+trigger = "manual"
+action = { exec = ["true"] }

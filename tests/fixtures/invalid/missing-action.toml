@@ -1,0 +1,3 @@
+[[rule]]
+name = "idle"
+trigger = { every = "6h" }

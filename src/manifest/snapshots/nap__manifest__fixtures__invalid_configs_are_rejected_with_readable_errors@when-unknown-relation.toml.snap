@@ -1,0 +1,14 @@
+---
+source: src/manifest/fixtures.rs
+expression: render(&errors)
+input_file: tests/fixtures/invalid/when-unknown-relation.toml
+---
+  × rule `low-disk`: unknown key `less-than`, expected one of `path`, `below`, `above`
+   ╭─[when-unknown-relation.toml:4:24]
+ 3 │ trigger = { every = "6h" }
+ 4 │ when = { disk-free = { less-than = "30GiB" } }
+   ·                        ─────────
+ 5 │ action = { exec = ["true"] }
+   ╰────
+
+`when-unknown-relation.toml` has 1 error

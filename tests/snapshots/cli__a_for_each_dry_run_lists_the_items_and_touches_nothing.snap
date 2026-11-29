@@ -1,0 +1,11 @@
+---
+source: tests/cli.rs
+expression: dry.stdout
+---
+rule `sweep` would run, in each directory listed below:
+  visit clean
+2 of 4 directories under `~/code` containing `Cargo.toml` match, largest first:
+   1. [HOME]/code/bravo  target: 300B, modified [AGE] ago
+   2. [HOME]/code/alpha  target: 20B, modified [AGE] ago
+(1 of them has no `target` and is passed over)
+dry run: nothing was run and nothing was recorded

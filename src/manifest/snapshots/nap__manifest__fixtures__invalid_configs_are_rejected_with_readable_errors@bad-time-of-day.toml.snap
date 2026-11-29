@@ -1,0 +1,14 @@
+---
+source: src/manifest/fixtures.rs
+expression: render(&errors)
+input_file: tests/fixtures/invalid/bad-time-of-day.toml
+---
+  × rule `early`: expected a 24-hour time of day like `03:00` or `18:30`, found `3am`
+   ╭─[bad-time-of-day.toml:3:18]
+ 2 │ name = "early"
+ 3 │ trigger = { at = "3am" }
+   ·                  ─────
+ 4 │ action = { exec = ["true"] }
+   ╰────
+
+`bad-time-of-day.toml` has 1 error

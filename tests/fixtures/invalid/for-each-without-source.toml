@@ -1,0 +1,5 @@
+[[rule]]
+name = "sweep"
+trigger = "manual"
+for-each = { measure = "target", first = "largest" }
+action = { exec = ["cargo", "clean"] }

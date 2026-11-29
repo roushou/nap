@@ -1,0 +1,136 @@
+---
+source: src/manifest/fixtures.rs
+expression: loaded.config()
+input_file: tests/fixtures/valid/all-triggers.toml
+---
+Config {
+    rules: [
+        Rule {
+            name: RuleName(
+                "every",
+            ),
+            trigger: Every(
+                Interval(
+                    5400s,
+                ),
+            ),
+            when: None,
+            for_each: None,
+            action: Exec(
+                ExecAction {
+                    exec: Argv(
+                        [
+                            "true",
+                        ],
+                    ),
+                    cwd: None,
+                    timeout: None,
+                    env: {},
+                },
+            ),
+        },
+        Rule {
+            name: RuleName(
+                "at",
+            ),
+            trigger: At(
+                TimeOfDay {
+                    hour: 3,
+                    minute: 0,
+                },
+            ),
+            when: None,
+            for_each: None,
+            action: Notify(
+                NotifyAction {
+                    notify: "Good night",
+                    title: Some(
+                        "Nap",
+                    ),
+                },
+            ),
+        },
+        Rule {
+            name: RuleName(
+                "watch",
+            ),
+            trigger: Watch(
+                WatchPaths(
+                    [
+                        ConfigPath(
+                            "~/Downloads",
+                        ),
+                        ConfigPath(
+                            "/var/tmp",
+                        ),
+                    ],
+                ),
+            ),
+            when: None,
+            for_each: None,
+            action: Exec(
+                ExecAction {
+                    exec: Argv(
+                        [
+                            "echo",
+                            "changed",
+                        ],
+                    ),
+                    cwd: Some(
+                        ConfigPath(
+                            "~",
+                        ),
+                    ),
+                    timeout: Some(
+                        Timeout(
+                            10s,
+                        ),
+                    ),
+                    env: {
+                        EnvName(
+                            "LC_ALL",
+                        ): "C",
+                        EnvName(
+                            "NO_COLOR",
+                        ): "1",
+                    },
+                },
+            ),
+        },
+        Rule {
+            name: RuleName(
+                "login",
+            ),
+            trigger: Login,
+            when: None,
+            for_each: None,
+            action: Notify(
+                NotifyAction {
+                    notify: "Welcome back",
+                    title: None,
+                },
+            ),
+        },
+        Rule {
+            name: RuleName(
+                "manual",
+            ),
+            trigger: Manual,
+            when: None,
+            for_each: None,
+            action: Exec(
+                ExecAction {
+                    exec: Argv(
+                        [
+                            "/bin/echo",
+                            "by hand",
+                        ],
+                    ),
+                    cwd: None,
+                    timeout: None,
+                    env: {},
+                },
+            ),
+        },
+    ],
+}

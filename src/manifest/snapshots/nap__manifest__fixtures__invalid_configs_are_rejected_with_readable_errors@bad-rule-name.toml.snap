@@ -1,0 +1,14 @@
+---
+source: src/manifest/fixtures.rs
+expression: render(&errors)
+input_file: tests/fixtures/invalid/bad-rule-name.toml
+---
+  × expected a rule name made of letters, digits, `-` and `_`, starting with a letter or digit, found `my rule`
+   ╭─[bad-rule-name.toml:2:8]
+ 1 │ [[rule]]
+ 2 │ name = "my rule"
+   ·        ─────────
+ 3 │ trigger = "manual"
+   ╰────
+
+`bad-rule-name.toml` has 1 error

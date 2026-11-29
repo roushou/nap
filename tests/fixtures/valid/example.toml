@@ -1,0 +1,7 @@
+[[rule]]
+name = "reclaim-rust-targets"
+trigger = { every = "6h" }
+action = {
+  exec = ["cargo", "sweep", "--time", "14", "-r", "~/code"],
+  timeout = "30m",
+}

@@ -1,0 +1,10 @@
+---
+source: src/cli/output/mod.rs
+expression: "lines.join(\"\\n\")"
+---
+rule `reclaim-rust-targets` succeeded in 2 items in 1m 23s
+rule `reclaim-rust-targets` found nothing to do (1m 23s)
+rule `reclaim-rust-targets` succeeded in 1 item in 1m 23s
+rule `reclaim-rust-targets` failed in 2 of 3 items after 1m 23s
+rule `reclaim-rust-targets` was interrupted in item 2 after 1m 23s
+rule `reclaim-rust-targets` could not run: cannot search `/home/nap/code`: Permission denied

@@ -1,0 +1,14 @@
+---
+source: src/manifest/fixtures.rs
+expression: render(&errors)
+input_file: tests/fixtures/invalid/for-each-glob-source.toml
+---
+  × rule `sweep`: expected a source of directories like `{ under = "~/code", containing = "Cargo.toml" }`, found string "~/code/*/target"
+   ╭─[for-each-glob-source.toml:4:20]
+ 3 │ trigger = "manual"
+ 4 │ for-each = { dir = "~/code/*/target" }
+   ·                    ─────────────────
+ 5 │ action = { exec = ["rm", "-rf", "{item}"] }
+   ╰────
+
+`for-each-glob-source.toml` has 1 error

@@ -1,0 +1,36 @@
+---
+source: src/platform/service.rs
+expression: "Service::launchd(Path::new(\"/home/nap\"), 501).unit(&awkward_spec())"
+---
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Written by `nap service install`. The next install overwrites any changes. -->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>nap.daemon</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/home/n&amp;p/my &lt;tools&gt;/nap</string>
+    <string>--config</string>
+    <string>/home/n&amp;p/50% "done"/$HOME/nap.toml</string>
+    <string>daemon</string>
+    <string>--log-file</string>
+    <string>/home/n&amp;p/state/daemon.log</string>
+  </array>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PATH</key>
+    <string>/opt/a&amp;b/bin:/weird%path:/with "quotes"\and$dollar</string>
+    <key>XDG_STATE_HOME</key>
+    <string>/home/n&amp;p/state</string>
+  </dict>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>KeepAlive</key>
+  <dict>
+    <key>SuccessfulExit</key>
+    <false/>
+  </dict>
+</dict>
+</plist>

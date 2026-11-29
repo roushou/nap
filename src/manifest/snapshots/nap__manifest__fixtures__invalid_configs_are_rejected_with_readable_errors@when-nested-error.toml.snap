@@ -1,0 +1,14 @@
+---
+source: src/manifest/fixtures.rs
+expression: render(&errors)
+input_file: tests/fixtures/invalid/when-nested-error.toml
+---
+  × rule `deep`: expected a size like `30GiB` or `500MB`, found `30 gigs`
+   ╭─[when-nested-error.toml:6:35]
+ 5 │   { power = "ac" },
+ 6 │   { not = { disk-free = { below = "30 gigs" } } },
+   ·                                   ─────────
+ 7 │ ] }
+   ╰────
+
+`when-nested-error.toml` has 1 error

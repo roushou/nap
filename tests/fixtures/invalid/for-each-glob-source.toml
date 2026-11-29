@@ -1,0 +1,5 @@
+[[rule]]
+name = "sweep"
+trigger = "manual"
+for-each = { dir = "~/code/*/target" }
+action = { exec = ["rm", "-rf", "{item}"] }

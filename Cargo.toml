@@ -1,0 +1,47 @@
+[package]
+name = "nap-rs"
+version = "0.1.0"
+categories = ["command-line-utilities"]
+edition = "2024"
+homepage = "https://github.com/roushou/nap"
+include = ["/src/**/*.rs", "/README.md", "/LICENSE-MIT", "/LICENSE-APACHE"]
+keywords = ["automation", "scheduler", "rules", "launchd", "systemd"]
+license = "MIT OR Apache-2.0"
+readme = "README.md"
+repository = "https://github.com/roushou/nap"
+rust-version = "1.91"
+description = "Personal automation for macOS and Linux, driven by rules in a TOML file."
+
+[[bin]]
+name = "nap"
+path = "src/main.rs"
+
+[dependencies]
+anyhow = "1.0.105"
+clap = { version = "4.6.10", features = ["derive", "env"] }
+jiff = { version = "0.2.46", features = ["serde"] }
+miette = { version = "7.6.0", features = ["fancy-no-backtrace"] }
+notify = "8.2.2"
+rustix = { version = "1.1.6", features = ["fs", "process"] }
+schemars = "1.2.3"
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+signal-hook = "0.4.6"
+thiserror = "2.0.21"
+toml = "1.2.3"
+
+[dev-dependencies]
+insta = { version = "1.49.0", features = ["filters", "glob"] }
+tempfile = "3.27.0"
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+expect_used = "deny"
+unwrap_used = "deny"
+
+# Snapshot tests diff large strings; keep that fast in dev builds.
+[profile.dev.package]
+insta.opt-level = 3
+similar.opt-level = 3

@@ -1,0 +1,34 @@
+# Every way to write a `when` condition.
+
+[[rule]]
+name = "one-fact"
+trigger = { every = "6h" }
+when = { disk-free = { below = "30GiB" } }
+action = { exec = ["true"] }
+
+[[rule]]
+name = "several-facts"
+trigger = { at = "03:00" }
+when = { disk-free = { path = "/", above = "5GiB", below = "30GiB" }, power = "ac" }
+action = { exec = ["true"] }
+
+[[rule]]
+name = "any-of"
+trigger = "login"
+when = { any = [{ power = "ac" }, { disk-free = { below = "500MB" } }] }
+action = { notify = "Plugged in, or nearly full" }
+
+[[rule]]
+name = "same-fact-twice"
+trigger = { every = "1h" }
+when = { all = [
+  { disk-free = { below = "30GiB" } },
+  { disk-free = { path = "~/code", below = "100GiB" } },
+] }
+action = { exec = ["true"] }
+
+[[rule]]
+name = "negated"
+trigger = { every = "1h" }
+when = { disk-free = { below = "30GiB" }, not = { power = "battery" } }
+action = { exec = ["true"] }

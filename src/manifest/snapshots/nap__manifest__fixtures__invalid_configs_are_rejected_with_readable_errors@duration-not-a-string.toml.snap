@@ -1,0 +1,14 @@
+---
+source: src/manifest/fixtures.rs
+expression: render(&errors)
+input_file: tests/fixtures/invalid/duration-not-a-string.toml
+---
+  × rule `numeric`: expected a duration like `6h`, found integer `6`
+   ╭─[duration-not-a-string.toml:3:21]
+ 2 │ name = "numeric"
+ 3 │ trigger = { every = 6 }
+   ·                     ─
+ 4 │ action = { exec = ["true"] }
+   ╰────
+
+`duration-not-a-string.toml` has 1 error

@@ -1,0 +1,14 @@
+---
+source: src/manifest/fixtures.rs
+expression: render(&errors)
+input_file: tests/fixtures/invalid/unknown-trigger.toml
+---
+  × rule `hourly`: unknown trigger `cron`, expected one of `every`, `at`, `watch`, `login`, `manual`
+   ╭─[unknown-trigger.toml:3:13]
+ 2 │ name = "hourly"
+ 3 │ trigger = { cron = "0 * * * *" }
+   ·             ────
+ 4 │ action = { exec = ["true"] }
+   ╰────
+
+`unknown-trigger.toml` has 1 error

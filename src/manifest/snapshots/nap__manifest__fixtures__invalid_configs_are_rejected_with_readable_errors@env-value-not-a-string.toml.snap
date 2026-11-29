@@ -1,0 +1,13 @@
+---
+source: src/manifest/fixtures.rs
+expression: render(&errors)
+input_file: tests/fixtures/invalid/env-value-not-a-string.toml
+---
+  × rule `env`: expected a string, found integer `1`
+   ╭─[env-value-not-a-string.toml:4:45]
+ 3 │ trigger = "manual"
+ 4 │ action = { exec = ["true"], env = { DEBUG = 1 } }
+   ·                                             ─
+   ╰────
+
+`env-value-not-a-string.toml` has 1 error

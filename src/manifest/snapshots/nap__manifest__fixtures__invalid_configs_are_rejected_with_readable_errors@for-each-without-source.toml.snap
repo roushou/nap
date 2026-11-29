@@ -1,0 +1,14 @@
+---
+source: src/manifest/fixtures.rs
+expression: render(&errors)
+input_file: tests/fixtures/invalid/for-each-without-source.toml
+---
+  × rule `sweep`: missing key `dir`
+   ╭─[for-each-without-source.toml:4:12]
+ 3 │ trigger = "manual"
+ 4 │ for-each = { measure = "target", first = "largest" }
+   ·            ─────────────────────────────────────────
+ 5 │ action = { exec = ["cargo", "clean"] }
+   ╰────
+
+`for-each-without-source.toml` has 1 error

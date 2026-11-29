@@ -1,0 +1,14 @@
+---
+source: src/manifest/fixtures.rs
+expression: render(&errors)
+input_file: tests/fixtures/invalid/internally-tagged-trigger.toml
+---
+  × rule `tagged`: a trigger is a single key and its value, found extra key `kind`
+   ╭─[internally-tagged-trigger.toml:3:13]
+ 2 │ name = "tagged"
+ 3 │ trigger = { kind = "interval", every = "6h" }
+   ·             ────
+ 4 │ action = { exec = ["true"] }
+   ╰────
+
+`internally-tagged-trigger.toml` has 1 error

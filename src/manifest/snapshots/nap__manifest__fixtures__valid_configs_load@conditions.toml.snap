@@ -1,0 +1,292 @@
+---
+source: src/manifest/fixtures.rs
+expression: loaded.config()
+input_file: tests/fixtures/valid/conditions.toml
+---
+Config {
+    rules: [
+        Rule {
+            name: RuleName(
+                "one-fact",
+            ),
+            trigger: Every(
+                Interval(
+                    21600s,
+                ),
+            ),
+            when: Some(
+                When {
+                    disk_free: Some(
+                        DiskFree {
+                            path: None,
+                            range: Comparison {
+                                below: Some(
+                                    Bytes(
+                                        32212254720,
+                                    ),
+                                ),
+                                above: None,
+                            },
+                        },
+                    ),
+                    power: None,
+                    any: None,
+                    all: None,
+                    not: None,
+                },
+            ),
+            for_each: None,
+            action: Exec(
+                ExecAction {
+                    exec: Argv(
+                        [
+                            "true",
+                        ],
+                    ),
+                    cwd: None,
+                    timeout: None,
+                    env: {},
+                },
+            ),
+        },
+        Rule {
+            name: RuleName(
+                "several-facts",
+            ),
+            trigger: At(
+                TimeOfDay {
+                    hour: 3,
+                    minute: 0,
+                },
+            ),
+            when: Some(
+                When {
+                    disk_free: Some(
+                        DiskFree {
+                            path: Some(
+                                ConfigPath(
+                                    "/",
+                                ),
+                            ),
+                            range: Comparison {
+                                below: Some(
+                                    Bytes(
+                                        32212254720,
+                                    ),
+                                ),
+                                above: Some(
+                                    Bytes(
+                                        5368709120,
+                                    ),
+                                ),
+                            },
+                        },
+                    ),
+                    power: Some(
+                        Ac,
+                    ),
+                    any: None,
+                    all: None,
+                    not: None,
+                },
+            ),
+            for_each: None,
+            action: Exec(
+                ExecAction {
+                    exec: Argv(
+                        [
+                            "true",
+                        ],
+                    ),
+                    cwd: None,
+                    timeout: None,
+                    env: {},
+                },
+            ),
+        },
+        Rule {
+            name: RuleName(
+                "any-of",
+            ),
+            trigger: Login,
+            when: Some(
+                When {
+                    disk_free: None,
+                    power: None,
+                    any: Some(
+                        [
+                            When {
+                                disk_free: None,
+                                power: Some(
+                                    Ac,
+                                ),
+                                any: None,
+                                all: None,
+                                not: None,
+                            },
+                            When {
+                                disk_free: Some(
+                                    DiskFree {
+                                        path: None,
+                                        range: Comparison {
+                                            below: Some(
+                                                Bytes(
+                                                    500000000,
+                                                ),
+                                            ),
+                                            above: None,
+                                        },
+                                    },
+                                ),
+                                power: None,
+                                any: None,
+                                all: None,
+                                not: None,
+                            },
+                        ],
+                    ),
+                    all: None,
+                    not: None,
+                },
+            ),
+            for_each: None,
+            action: Notify(
+                NotifyAction {
+                    notify: "Plugged in, or nearly full",
+                    title: None,
+                },
+            ),
+        },
+        Rule {
+            name: RuleName(
+                "same-fact-twice",
+            ),
+            trigger: Every(
+                Interval(
+                    3600s,
+                ),
+            ),
+            when: Some(
+                When {
+                    disk_free: None,
+                    power: None,
+                    any: None,
+                    all: Some(
+                        [
+                            When {
+                                disk_free: Some(
+                                    DiskFree {
+                                        path: None,
+                                        range: Comparison {
+                                            below: Some(
+                                                Bytes(
+                                                    32212254720,
+                                                ),
+                                            ),
+                                            above: None,
+                                        },
+                                    },
+                                ),
+                                power: None,
+                                any: None,
+                                all: None,
+                                not: None,
+                            },
+                            When {
+                                disk_free: Some(
+                                    DiskFree {
+                                        path: Some(
+                                            ConfigPath(
+                                                "~/code",
+                                            ),
+                                        ),
+                                        range: Comparison {
+                                            below: Some(
+                                                Bytes(
+                                                    107374182400,
+                                                ),
+                                            ),
+                                            above: None,
+                                        },
+                                    },
+                                ),
+                                power: None,
+                                any: None,
+                                all: None,
+                                not: None,
+                            },
+                        ],
+                    ),
+                    not: None,
+                },
+            ),
+            for_each: None,
+            action: Exec(
+                ExecAction {
+                    exec: Argv(
+                        [
+                            "true",
+                        ],
+                    ),
+                    cwd: None,
+                    timeout: None,
+                    env: {},
+                },
+            ),
+        },
+        Rule {
+            name: RuleName(
+                "negated",
+            ),
+            trigger: Every(
+                Interval(
+                    3600s,
+                ),
+            ),
+            when: Some(
+                When {
+                    disk_free: Some(
+                        DiskFree {
+                            path: None,
+                            range: Comparison {
+                                below: Some(
+                                    Bytes(
+                                        32212254720,
+                                    ),
+                                ),
+                                above: None,
+                            },
+                        },
+                    ),
+                    power: None,
+                    any: None,
+                    all: None,
+                    not: Some(
+                        When {
+                            disk_free: None,
+                            power: Some(
+                                Battery,
+                            ),
+                            any: None,
+                            all: None,
+                            not: None,
+                        },
+                    ),
+                },
+            ),
+            for_each: None,
+            action: Exec(
+                ExecAction {
+                    exec: Argv(
+                        [
+                            "true",
+                        ],
+                    ),
+                    cwd: None,
+                    timeout: None,
+                    env: {},
+                },
+            ),
+        },
+    ],
+}

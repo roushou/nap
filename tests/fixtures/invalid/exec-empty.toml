@@ -1,0 +1,4 @@
+[[rule]]
+name = "noop"
+trigger = "manual"
+action = { exec = [] }

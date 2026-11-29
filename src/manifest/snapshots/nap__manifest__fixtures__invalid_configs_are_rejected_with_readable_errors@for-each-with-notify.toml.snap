@@ -1,0 +1,14 @@
+---
+source: src/manifest/fixtures.rs
+expression: render(&errors)
+input_file: tests/fixtures/invalid/for-each-with-notify.toml
+---
+  × rule `announce`: a rule with `for-each` needs an `exec` action, found `notify`
+   ╭─[for-each-with-notify.toml:5:21]
+ 4 │ for-each = { dir = { under = "~/code", containing = "Cargo.toml" } }
+ 5 │ action = { notify = "Found a project" }
+   ·                     ─────────────────
+   ╰────
+  help: `for-each` runs a command in each item; a notification has no item to run in
+
+`for-each-with-notify.toml` has 1 error

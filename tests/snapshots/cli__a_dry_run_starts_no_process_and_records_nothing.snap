@@ -1,0 +1,9 @@
+---
+source: tests/cli.rs
+expression: dry.stdout
+---
+rule `tidy` would run:
+  tool -r [HOME]/code
+  in [HOME]/code
+  for at most 30m
+dry run: nothing was run and nothing was recorded

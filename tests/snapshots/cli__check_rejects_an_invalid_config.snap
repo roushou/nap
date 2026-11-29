@@ -1,0 +1,13 @@
+---
+source: tests/cli.rs
+expression: run.stderr
+---
+  × rule `typo`: unknown action key `timeot`, expected one of `exec`, `notify`, `cwd`, `timeout`, `env`, `title`
+   ╭─[unknown-action-key.toml:6:3]
+ 5 │   exec = ["cargo", "clean"],
+ 6 │   timeot = "30m",
+   ·   ──────
+ 7 │ }
+   ╰────
+
+error: `unknown-action-key.toml` has 1 error

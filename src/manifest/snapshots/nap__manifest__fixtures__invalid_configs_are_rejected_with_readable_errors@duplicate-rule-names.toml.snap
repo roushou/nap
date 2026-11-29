@@ -1,0 +1,39 @@
+---
+source: src/manifest/fixtures.rs
+expression: render(&errors)
+input_file: tests/fixtures/invalid/duplicate-rule-names.toml
+---
+  × rule name `clean` is used more than once
+   ╭─[duplicate-rule-names.toml:2:8]
+ 1 │ [[rule]]
+ 2 │ name = "clean"
+   ·        ───┬───
+   ·           ╰── first used here
+ 3 │ trigger = "manual"
+   ╰────
+    ╭─[duplicate-rule-names.toml:12:8]
+ 11 │ [[rule]]
+ 12 │ name = "clean"
+    ·        ───┬───
+    ·           ╰── used again here
+ 13 │ trigger = { every = "6h" }
+    ╰────
+  help: rule names must be unique: `nap run <rule>` and the history refer to rules by name
+  × rule name `clean` is used more than once
+   ╭─[duplicate-rule-names.toml:2:8]
+ 1 │ [[rule]]
+ 2 │ name = "clean"
+   ·        ───┬───
+   ·           ╰── first used here
+ 3 │ trigger = "manual"
+   ╰────
+    ╭─[duplicate-rule-names.toml:17:8]
+ 16 │ [[rule]]
+ 17 │ name = "clean"
+    ·        ───┬───
+    ·           ╰── used again here
+ 18 │ trigger = { at = "03:00" }
+    ╰────
+  help: rule names must be unique: `nap run <rule>` and the history refer to rules by name
+
+`duplicate-rule-names.toml` has 2 errors

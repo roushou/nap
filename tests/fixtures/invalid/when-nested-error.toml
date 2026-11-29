@@ -1,0 +1,8 @@
+[[rule]]
+name = "deep"
+trigger = { every = "6h" }
+when = { any = [
+  { power = "ac" },
+  { not = { disk-free = { below = "30 gigs" } } },
+] }
+action = { exec = ["true"] }

@@ -1,0 +1,11 @@
+---
+source: src/cli/output/mod.rs
+expression: "history_table(&records, &TimeZone::UTC)"
+---
+WHEN                 RULE                  WHY     TOOK    RESULT
+2026-11-28 18:22:03  reclaim-rust-targets  manual  1m 23s  ok (2 items)
+2026-11-28 18:22:03  reclaim-rust-targets  manual  1m 23s  ok (no items)
+2026-11-28 18:22:03  reclaim-rust-targets  manual  1m 23s  ok (1 item)
+2026-11-28 18:22:03  reclaim-rust-targets  manual  1m 23s  2 of 3 items failed
+2026-11-28 18:22:03  reclaim-rust-targets  manual  1m 23s  interrupted in item 2
+2026-11-28 18:22:03  reclaim-rust-targets  manual  1m 23s  error: cannot search `/home/nap/code`: Permission denied

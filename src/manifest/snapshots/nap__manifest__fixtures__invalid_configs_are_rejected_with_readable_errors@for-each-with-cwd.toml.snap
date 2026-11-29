@@ -1,0 +1,14 @@
+---
+source: src/manifest/fixtures.rs
+expression: render(&errors)
+input_file: tests/fixtures/invalid/for-each-with-cwd.toml
+---
+  × rule `sweep`: `cwd` cannot be set in a rule with `for-each`
+   ╭─[for-each-with-cwd.toml:5:45]
+ 4 │ for-each = { dir = { under = "~/code", containing = "Cargo.toml" } }
+ 5 │ action = { exec = ["cargo", "clean"], cwd = "~/code" }
+   ·                                             ────────
+   ╰────
+  help: the action runs in each item's directory; remove `cwd`
+
+`for-each-with-cwd.toml` has 1 error

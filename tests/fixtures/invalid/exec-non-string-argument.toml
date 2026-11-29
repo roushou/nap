@@ -1,0 +1,4 @@
+[[rule]]
+name = "sleepy"
+trigger = "manual"
+action = { exec = ["sleep", 5] }

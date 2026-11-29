@@ -1,0 +1,14 @@
+---
+source: src/manifest/fixtures.rs
+expression: render(&errors)
+input_file: tests/fixtures/invalid/unknown-action-key.toml
+---
+  × rule `typo`: unknown action key `timeot`, expected one of `exec`, `notify`, `cwd`, `timeout`, `env`, `title`
+   ╭─[unknown-action-key.toml:6:3]
+ 5 │   exec = ["cargo", "clean"],
+ 6 │   timeot = "30m",
+   ·   ──────
+ 7 │ }
+   ╰────
+
+`unknown-action-key.toml` has 1 error

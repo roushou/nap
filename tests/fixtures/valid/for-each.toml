@@ -1,0 +1,20 @@
+# Applying an action to several directories in turn.
+
+[[rule]]
+name = "reclaim-rust-targets"
+trigger = { every = "6h" }
+when = { disk-free = { below = "30GiB" } }
+for-each = {
+  dir = { under = "~/code", containing = "Cargo.toml" },
+  measure = "target",
+  where = { size = { above = "1GiB" }, age = { above = "14d" } },
+  first = "largest",
+  until = { disk-free = { above = "50GiB" } },
+}
+action = { exec = ["cargo", "clean"], timeout = "10m" }
+
+[[rule]]
+name = "every-repo"
+trigger = "manual"
+for-each = { dir = { under = "~/code", containing = ".git" } }
+action = { exec = ["git", "gc"], env = { GIT_TERMINAL_PROMPT = "0" } }

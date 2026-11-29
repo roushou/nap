@@ -1,0 +1,5 @@
+---
+source: src/engine/history.rs
+expression: line
+---
+{"rule":"reclaim-rust-targets","started_at":"2026-11-28T18:22:03.25Z","duration_ms":1234,"reason":"manual","result":{"status":"items_failed","failed":1},"items":[{"path":"/home/nap/code/big","duration_ms":900,"result":{"status":"success"}},{"path":"/home/nap/code/broken","duration_ms":30,"result":{"status":"failed","exit_code":101}}]}

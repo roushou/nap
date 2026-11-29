@@ -1,0 +1,13 @@
+---
+source: src/manifest/fixtures.rs
+expression: render(&errors)
+input_file: tests/fixtures/invalid/action-neither.toml
+---
+  × rule `neither`: expected an action with either `exec` or `notify`, found neither
+   ╭─[action-neither.toml:4:10]
+ 3 │ trigger = "manual"
+ 4 │ action = { timeout = "5m" }
+   ·          ──────────────────
+   ╰────
+
+`action-neither.toml` has 1 error

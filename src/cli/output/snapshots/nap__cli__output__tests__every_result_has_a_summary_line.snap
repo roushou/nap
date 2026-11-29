@@ -1,0 +1,10 @@
+---
+source: src/cli/output/mod.rs
+expression: "lines.join(\"\\n\")"
+---
+rule `reclaim-rust-targets` succeeded in 1m 23s
+rule `tidy` failed with exit code 2 after 340ms
+rule `tidy` was killed by signal 9 after 1.2s
+rule `reclaim-rust-targets` timed out after 30m and was stopped
+rule `tidy` was interrupted after 4s
+rule `hello` could not run: cannot start `nope`: No such file or directory (os error 2)

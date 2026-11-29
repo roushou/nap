@@ -1,0 +1,13 @@
+---
+source: src/manifest/fixtures.rs
+expression: render(&errors)
+input_file: tests/fixtures/invalid/action-not-a-table.toml
+---
+  × rule `stringly`: expected an action table like `{ exec = ["cargo", "clean"] }`, found string "cargo clean"
+   ╭─[action-not-a-table.toml:4:10]
+ 3 │ trigger = "manual"
+ 4 │ action = "cargo clean"
+   ·          ─────────────
+   ╰────
+
+`action-not-a-table.toml` has 1 error

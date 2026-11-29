@@ -1,0 +1,14 @@
+---
+source: src/manifest/fixtures.rs
+expression: render(&errors)
+input_file: tests/fixtures/invalid/trigger-needs-value.toml
+---
+  × rule `bare`: trigger `every` needs a value, like `{ every = "6h" }`
+   ╭─[trigger-needs-value.toml:3:11]
+ 2 │ name = "bare"
+ 3 │ trigger = "every"
+   ·           ───────
+ 4 │ action = { exec = ["true"] }
+   ╰────
+
+`trigger-needs-value.toml` has 1 error

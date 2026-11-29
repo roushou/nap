@@ -1,0 +1,4 @@
+[[rule]]
+name = "hourly"
+trigger = { cron = "0 * * * *" }
+action = { exec = ["true"] }

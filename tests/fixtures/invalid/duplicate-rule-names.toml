@@ -1,0 +1,19 @@
+[[rule]]
+name = "clean"
+trigger = "manual"
+action = { exec = ["true"] }
+
+[[rule]]
+name = "other"
+trigger = "login"
+action = { notify = "hello" }
+
+[[rule]]
+name = "clean"
+trigger = { every = "6h" }
+action = { exec = ["true"] }
+
+[[rule]]
+name = "clean"
+trigger = { at = "03:00" }
+action = { exec = ["true"] }

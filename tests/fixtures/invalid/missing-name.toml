@@ -1,0 +1,8 @@
+[[rule]]
+name = "fine"
+trigger = "manual"
+action = { exec = ["true"] }
+
+[[rule]]
+trigger = "manual"
+action = { exec = ["true"] }

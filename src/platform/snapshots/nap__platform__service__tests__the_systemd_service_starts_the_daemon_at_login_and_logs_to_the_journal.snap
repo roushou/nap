@@ -1,0 +1,18 @@
+---
+source: src/platform/service.rs
+expression: service.unit(&spec())
+---
+# Written by `nap service install`. The next install overwrites any changes.
+[Unit]
+Description=Nap rule scheduler
+
+[Service]
+ExecStart="/home/nap/.cargo/bin/nap" "daemon"
+Environment="PATH=/home/nap/.cargo/bin:/usr/local/bin:/usr/bin:/bin"
+Restart=on-failure
+RestartSec=10
+KillMode=mixed
+TimeoutStopSec=15
+
+[Install]
+WantedBy=default.target

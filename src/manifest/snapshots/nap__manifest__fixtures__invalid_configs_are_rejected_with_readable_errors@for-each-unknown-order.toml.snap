@@ -1,0 +1,14 @@
+---
+source: src/manifest/fixtures.rs
+expression: render(&errors)
+input_file: tests/fixtures/invalid/for-each-unknown-order.toml
+---
+  × rule `sweep`: unknown order `biggest`, expected one of `largest`, `smallest`, `oldest`, `newest`
+   ╭─[for-each-unknown-order.toml:6:11]
+ 5 │   dir = { under = "~/code", containing = "Cargo.toml" },
+ 6 │   first = "biggest",
+   ·           ─────────
+ 7 │ }
+   ╰────
+
+`for-each-unknown-order.toml` has 1 error

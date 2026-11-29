@@ -1,0 +1,14 @@
+---
+source: src/manifest/fixtures.rs
+expression: render(&errors)
+input_file: tests/fixtures/invalid/when-wrong-unit.toml
+---
+  × rule `low-disk`: expected a size like `30GiB` or `500MB`, found `10m`
+   ╭─[when-wrong-unit.toml:4:32]
+ 3 │ trigger = { every = "6h" }
+ 4 │ when = { disk-free = { below = "10m" } }
+   ·                                ─────
+ 5 │ action = { exec = ["true"] }
+   ╰────
+
+`when-wrong-unit.toml` has 1 error

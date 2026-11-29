@@ -1,0 +1,4 @@
+[[rule]]
+name = "neither"
+trigger = "manual"
+action = { timeout = "5m" }

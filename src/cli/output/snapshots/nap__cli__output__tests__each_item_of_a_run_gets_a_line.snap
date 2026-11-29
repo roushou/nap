@@ -1,0 +1,7 @@
+---
+source: src/cli/output/mod.rs
+expression: "item_lines(&for_each_records()[3])"
+---
+  exit code 101        /home/nap/code/broken (30ms)
+  ok                   /home/nap/code/big (1m 1s)
+  timed out after 10m  /home/nap/code/stuck (10m)

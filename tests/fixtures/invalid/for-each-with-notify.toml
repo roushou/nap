@@ -1,0 +1,5 @@
+[[rule]]
+name = "announce"
+trigger = "manual"
+for-each = { dir = { under = "~/code", containing = "Cargo.toml" } }
+action = { notify = "Found a project" }

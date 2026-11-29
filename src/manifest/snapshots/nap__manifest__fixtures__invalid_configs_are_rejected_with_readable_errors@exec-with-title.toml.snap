@@ -1,0 +1,13 @@
+---
+source: src/manifest/fixtures.rs
+expression: render(&errors)
+input_file: tests/fixtures/invalid/exec-with-title.toml
+---
+  × rule `titled`: `title` only applies to `notify` actions, but this action is `exec`
+   ╭─[exec-with-title.toml:4:10]
+ 3 │ trigger = "manual"
+ 4 │ action = { exec = ["true"], title = "Nap" }
+   ·          ──────────────────────────────────
+   ╰────
+
+`exec-with-title.toml` has 1 error

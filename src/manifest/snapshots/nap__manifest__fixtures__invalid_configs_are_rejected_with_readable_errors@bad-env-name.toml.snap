@@ -1,0 +1,13 @@
+---
+source: src/manifest/fixtures.rs
+expression: render(&errors)
+input_file: tests/fixtures/invalid/bad-env-name.toml
+---
+  × rule `env`: expected an environment variable name made of letters, digits and `_`, not starting with a digit, found `MY-VAR`
+   ╭─[bad-env-name.toml:4:37]
+ 3 │ trigger = "manual"
+ 4 │ action = { exec = ["true"], env = { "MY-VAR" = "1" } }
+   ·                                     ────────
+   ╰────
+
+`bad-env-name.toml` has 1 error

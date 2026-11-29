@@ -1,0 +1,13 @@
+---
+source: src/manifest/fixtures.rs
+expression: render(&errors)
+input_file: tests/fixtures/invalid/action-both.toml
+---
+  × rule `both`: expected an action with either `exec` or `notify`, found both
+   ╭─[action-both.toml:4:10]
+ 3 │ trigger = "manual"
+ 4 │ action = { exec = ["true"], notify = "done" }
+   ·          ────────────────────────────────────
+   ╰────
+
+`action-both.toml` has 1 error

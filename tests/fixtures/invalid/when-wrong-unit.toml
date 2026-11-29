@@ -1,0 +1,5 @@
+[[rule]]
+name = "low-disk"
+trigger = { every = "6h" }
+when = { disk-free = { below = "10m" } }
+action = { exec = ["true"] }

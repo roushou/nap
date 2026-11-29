@@ -1,0 +1,13 @@
+---
+source: src/manifest/fixtures.rs
+expression: render(&errors)
+input_file: tests/fixtures/invalid/exec-shell-string.toml
+---
+  × rule `shell`: expected a command as an array of strings like `["cargo", "clean"]`, found the string `cargo clean && cargo sweep` (Nap does not run commands through a shell)
+   ╭─[exec-shell-string.toml:4:19]
+ 3 │ trigger = "manual"
+ 4 │ action = { exec = "cargo clean && cargo sweep" }
+   ·                   ────────────────────────────
+   ╰────
+
+`exec-shell-string.toml` has 1 error

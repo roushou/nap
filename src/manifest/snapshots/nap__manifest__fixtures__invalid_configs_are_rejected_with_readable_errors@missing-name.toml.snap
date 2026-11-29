@@ -1,0 +1,14 @@
+---
+source: src/manifest/fixtures.rs
+expression: render(&errors)
+input_file: tests/fixtures/invalid/missing-name.toml
+---
+  × rule #2: missing key `name`
+   ╭─[missing-name.toml:6:1]
+ 5 │ 
+ 6 │ [[rule]]
+   · ────────
+ 7 │ trigger = "manual"
+   ╰────
+
+`missing-name.toml` has 1 error

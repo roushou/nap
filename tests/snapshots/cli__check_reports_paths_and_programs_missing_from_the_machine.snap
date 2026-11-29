@@ -1,0 +1,31 @@
+---
+source: tests/cli.rs
+expression: run.stderr
+---
+  × rule `reclaim-rust-targets`: program `cargo-sweeep` was not found on `PATH`
+   ╭─[nap.toml:5:11]
+ 4 │ action = {
+ 5 │   exec = ["cargo-sweeep", "--time", "14", "-r", "~/code"],
+   ·           ──────────────
+ 6 │   cwd = "~/cod",
+   ╰────
+  help: the first element of `exec` must be an executable on `PATH`, or the path to one
+
+  × rule `reclaim-rust-targets`: working directory `~/cod` does not exist
+   ╭─[nap.toml:6:9]
+ 5 │   exec = ["cargo-sweeep", "--time", "14", "-r", "~/code"],
+ 6 │   cwd = "~/cod",
+   ·         ───┬───
+   ·            ╰── resolves to `[HOME]/cod`
+ 7 │ }
+   ╰────
+
+  × rule `inbox`: watched path `/nonexistent/nap/inbox` does not exist
+    ╭─[nap.toml:11:32]
+ 10 │ name = "inbox"
+ 11 │ trigger = { watch = ["~/code", "/nonexistent/nap/inbox"] }
+    ·                                ────────────────────────
+ 12 │ action = { exec = ["tool"] }
+    ╰────
+
+error: `nap.toml` has 3 errors

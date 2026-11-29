@@ -1,0 +1,4 @@
+[[rule]]
+name = "wordy"
+trigger = { every = "6 hours" }
+action = { exec = ["true"] }

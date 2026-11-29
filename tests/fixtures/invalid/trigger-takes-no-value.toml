@@ -1,0 +1,4 @@
+[[rule]]
+name = "chatty"
+trigger = { login = true }
+action = { exec = ["true"] }

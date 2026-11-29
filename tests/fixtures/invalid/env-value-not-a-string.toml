@@ -1,0 +1,4 @@
+[[rule]]
+name = "env"
+trigger = "manual"
+action = { exec = ["true"], env = { DEBUG = 1 } }

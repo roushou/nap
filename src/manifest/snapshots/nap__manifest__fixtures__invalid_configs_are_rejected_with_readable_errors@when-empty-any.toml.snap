@@ -1,0 +1,14 @@
+---
+source: src/manifest/fixtures.rs
+expression: render(&errors)
+input_file: tests/fixtures/invalid/when-empty-any.toml
+---
+  × rule `either`: expected at least one condition in `any`, found an empty array
+   ╭─[when-empty-any.toml:4:8]
+ 3 │ trigger = { every = "6h" }
+ 4 │ when = { power = "ac", any = [] }
+   ·        ──────────────────────────
+ 5 │ action = { exec = ["true"] }
+   ╰────
+
+`when-empty-any.toml` has 1 error

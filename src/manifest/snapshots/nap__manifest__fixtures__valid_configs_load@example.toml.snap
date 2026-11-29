@@ -1,0 +1,42 @@
+---
+source: src/manifest/fixtures.rs
+expression: loaded.config()
+input_file: tests/fixtures/valid/example.toml
+---
+Config {
+    rules: [
+        Rule {
+            name: RuleName(
+                "reclaim-rust-targets",
+            ),
+            trigger: Every(
+                Interval(
+                    21600s,
+                ),
+            ),
+            when: None,
+            for_each: None,
+            action: Exec(
+                ExecAction {
+                    exec: Argv(
+                        [
+                            "cargo",
+                            "sweep",
+                            "--time",
+                            "14",
+                            "-r",
+                            "~/code",
+                        ],
+                    ),
+                    cwd: None,
+                    timeout: Some(
+                        Timeout(
+                            1800s,
+                        ),
+                    ),
+                    env: {},
+                },
+            ),
+        },
+    ],
+}

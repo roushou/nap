@@ -1,0 +1,32 @@
+---
+source: src/platform/service.rs
+expression: service.unit(&spec())
+---
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Written by `nap service install`. The next install overwrites any changes. -->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>nap.daemon</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/home/nap/.cargo/bin/nap</string>
+    <string>daemon</string>
+    <string>--log-file</string>
+    <string>/home/nap/.local/state/nap/daemon.log</string>
+  </array>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PATH</key>
+    <string>/home/nap/.cargo/bin:/usr/local/bin:/usr/bin:/bin</string>
+  </dict>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>KeepAlive</key>
+  <dict>
+    <key>SuccessfulExit</key>
+    <false/>
+  </dict>
+</dict>
+</plist>

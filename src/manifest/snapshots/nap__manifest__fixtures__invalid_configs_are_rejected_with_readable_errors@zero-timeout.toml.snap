@@ -1,0 +1,13 @@
+---
+source: src/manifest/fixtures.rs
+expression: render(&errors)
+input_file: tests/fixtures/invalid/zero-timeout.toml
+---
+  × rule `instant`: expected a duration greater than zero, found `0s`
+   ╭─[zero-timeout.toml:4:39]
+ 3 │ trigger = "manual"
+ 4 │ action = { exec = ["true"], timeout = "0s" }
+   ·                                       ────
+   ╰────
+
+`zero-timeout.toml` has 1 error

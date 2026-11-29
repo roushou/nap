@@ -1,0 +1,4 @@
+[[rule]]
+name = "nothing"
+trigger = { watch = [] }
+action = { exec = ["true"] }

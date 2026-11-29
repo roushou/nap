@@ -1,0 +1,18 @@
+---
+source: src/cli/output/mod.rs
+expression: "dry_run(\"tidy\", &[Planned::Exec(command())], Some(&Ok(evaluation)))"
+---
+rule `tidy` would run:
+  cargo sweep --time 14 -r '/home/nap/my code' 'it'\''s' ''
+  in /home/nap/code
+  with GREETING='hi there'
+  with NO_COLOR=1
+  for at most 30m
+its `when` condition does not hold right now:
+  ✓ disk-free of `/home/nap` is 29.2GiB, wanted below 30GiB
+  ✗ any of:
+    ✗ power is battery, wanted ac
+    ✗ not:
+      ✓ power is battery, wanted battery
+`nap run` ignores `when`; the scheduler would skip this rule right now
+dry run: nothing was run and nothing was recorded

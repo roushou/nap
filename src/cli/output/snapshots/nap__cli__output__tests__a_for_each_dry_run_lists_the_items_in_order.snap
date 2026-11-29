@@ -1,0 +1,18 @@
+---
+source: src/cli/output/mod.rs
+expression: "dry_run_for_each(&rule, for_each, &clean(), &selection, Some(&until),\nSome(&when))"
+---
+rule `reclaim-rust-targets` would run, in each directory listed below:
+  cargo clean
+  for at most 10m in each
+3 of 12 directories under `~/code` containing `Cargo.toml` match, largest first:
+   1. /home/nap/code/big                 target: 9.0GiB, modified 21d ago
+   2. /home/nap/code/a-much-longer-name  target: 6.0GiB, modified 40d ago
+   3. /home/nap/code/medium              target: 4.0GiB, modified 15d ago
+(3 of them have no `target` and are passed over)
+it would stop as soon as its `until` holds, which it does not yet:
+  ✗ disk-free of `/home/nap` is 22.5GiB, wanted above 50GiB
+its `when` condition holds right now:
+  ✓ disk-free of `/home/nap` is 22.5GiB, wanted below 30GiB
+`nap run` ignores `when`; the scheduler would run this rule right now
+dry run: nothing was run and nothing was recorded

@@ -1,0 +1,14 @@
+---
+source: src/manifest/fixtures.rs
+expression: render(&errors)
+input_file: tests/fixtures/invalid/for-each-machine-fact-in-where.toml
+---
+  × rule `sweep`: unknown key `disk-free`, expected one of `size`, `age`, `any`, `all`, `not`
+   ╭─[for-each-machine-fact-in-where.toml:6:13]
+ 5 │   dir = { under = "~/code", containing = "Cargo.toml" },
+ 6 │   where = { disk-free = { below = "30GiB" } },
+   ·             ─────────
+ 7 │ }
+   ╰────
+
+`for-each-machine-fact-in-where.toml` has 1 error

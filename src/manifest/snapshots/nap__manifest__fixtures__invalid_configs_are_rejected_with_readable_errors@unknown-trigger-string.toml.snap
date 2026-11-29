@@ -1,0 +1,14 @@
+---
+source: src/manifest/fixtures.rs
+expression: render(&errors)
+input_file: tests/fixtures/invalid/unknown-trigger-string.toml
+---
+  × rule `boot`: unknown trigger `startup`, expected one of `every`, `at`, `watch`, `login`, `manual`
+   ╭─[unknown-trigger-string.toml:3:11]
+ 2 │ name = "boot"
+ 3 │ trigger = "startup"
+   ·           ─────────
+ 4 │ action = { exec = ["true"] }
+   ╰────
+
+`unknown-trigger-string.toml` has 1 error

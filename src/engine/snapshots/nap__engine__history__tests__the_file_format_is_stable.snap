@@ -1,0 +1,10 @@
+---
+source: src/engine/history.rs
+expression: "lines.join(\"\\n\")"
+---
+{"rule":"reclaim-rust-targets","started_at":"2026-11-28T18:22:03.25Z","duration_ms":1234,"reason":"manual","result":{"status":"success"}}
+{"rule":"reclaim-rust-targets","started_at":"2026-11-28T18:22:03.25Z","duration_ms":1234,"reason":"manual","result":{"status":"failed","exit_code":2}}
+{"rule":"reclaim-rust-targets","started_at":"2026-11-28T18:22:03.25Z","duration_ms":1234,"reason":"manual","result":{"status":"signaled","signal":9}}
+{"rule":"reclaim-rust-targets","started_at":"2026-11-28T18:22:03.25Z","duration_ms":1234,"reason":"manual","result":{"status":"timed_out","timeout_ms":1800000}}
+{"rule":"reclaim-rust-targets","started_at":"2026-11-28T18:22:03.25Z","duration_ms":1234,"reason":"manual","result":{"status":"interrupted"}}
+{"rule":"reclaim-rust-targets","started_at":"2026-11-28T18:22:03.25Z","duration_ms":1234,"reason":"manual","result":{"status":"error","message":"cannot start `cargo`: No such file or directory"}}

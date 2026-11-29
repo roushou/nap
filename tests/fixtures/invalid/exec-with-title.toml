@@ -1,0 +1,4 @@
+[[rule]]
+name = "titled"
+trigger = "manual"
+action = { exec = ["true"], title = "Nap" }

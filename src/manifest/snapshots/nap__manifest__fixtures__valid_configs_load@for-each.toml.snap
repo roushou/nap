@@ -1,0 +1,165 @@
+---
+source: src/manifest/fixtures.rs
+expression: loaded.config()
+input_file: tests/fixtures/valid/for-each.toml
+---
+Config {
+    rules: [
+        Rule {
+            name: RuleName(
+                "reclaim-rust-targets",
+            ),
+            trigger: Every(
+                Interval(
+                    21600s,
+                ),
+            ),
+            when: Some(
+                When {
+                    disk_free: Some(
+                        DiskFree {
+                            path: None,
+                            range: Comparison {
+                                below: Some(
+                                    Bytes(
+                                        32212254720,
+                                    ),
+                                ),
+                                above: None,
+                            },
+                        },
+                    ),
+                    power: None,
+                    any: None,
+                    all: None,
+                    not: None,
+                },
+            ),
+            for_each: Some(
+                ForEach {
+                    dir: DirSource {
+                        under: ConfigPath(
+                            "~/code",
+                        ),
+                        containing: EntryName(
+                            "Cargo.toml",
+                        ),
+                    },
+                    measure: Some(
+                        RelativePath(
+                            "target",
+                        ),
+                    ),
+                    filter: Some(
+                        Where {
+                            size: Some(
+                                Comparison {
+                                    below: None,
+                                    above: Some(
+                                        Bytes(
+                                            1073741824,
+                                        ),
+                                    ),
+                                },
+                            ),
+                            age: Some(
+                                Comparison {
+                                    below: None,
+                                    above: Some(
+                                        Age(
+                                            1209600s,
+                                        ),
+                                    ),
+                                },
+                            ),
+                            any: None,
+                            all: None,
+                            not: None,
+                        },
+                    ),
+                    first: Some(
+                        Largest,
+                    ),
+                    until: Some(
+                        When {
+                            disk_free: Some(
+                                DiskFree {
+                                    path: None,
+                                    range: Comparison {
+                                        below: None,
+                                        above: Some(
+                                            Bytes(
+                                                53687091200,
+                                            ),
+                                        ),
+                                    },
+                                },
+                            ),
+                            power: None,
+                            any: None,
+                            all: None,
+                            not: None,
+                        },
+                    ),
+                },
+            ),
+            action: Exec(
+                ExecAction {
+                    exec: Argv(
+                        [
+                            "cargo",
+                            "clean",
+                        ],
+                    ),
+                    cwd: None,
+                    timeout: Some(
+                        Timeout(
+                            600s,
+                        ),
+                    ),
+                    env: {},
+                },
+            ),
+        },
+        Rule {
+            name: RuleName(
+                "every-repo",
+            ),
+            trigger: Manual,
+            when: None,
+            for_each: Some(
+                ForEach {
+                    dir: DirSource {
+                        under: ConfigPath(
+                            "~/code",
+                        ),
+                        containing: EntryName(
+                            ".git",
+                        ),
+                    },
+                    measure: None,
+                    filter: None,
+                    first: None,
+                    until: None,
+                },
+            ),
+            action: Exec(
+                ExecAction {
+                    exec: Argv(
+                        [
+                            "git",
+                            "gc",
+                        ],
+                    ),
+                    cwd: None,
+                    timeout: None,
+                    env: {
+                        EnvName(
+                            "GIT_TERMINAL_PROMPT",
+                        ): "0",
+                    },
+                },
+            ),
+        },
+    ],
+}

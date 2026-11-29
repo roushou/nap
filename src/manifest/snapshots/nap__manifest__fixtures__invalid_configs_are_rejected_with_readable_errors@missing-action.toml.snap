@@ -1,0 +1,13 @@
+---
+source: src/manifest/fixtures.rs
+expression: render(&errors)
+input_file: tests/fixtures/invalid/missing-action.toml
+---
+  × rule `idle`: missing key `action`
+   ╭─[missing-action.toml:1:1]
+ 1 │ [[rule]]
+   · ────────
+ 2 │ name = "idle"
+   ╰────
+
+`missing-action.toml` has 1 error

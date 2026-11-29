@@ -1,0 +1,13 @@
+---
+source: src/manifest/fixtures.rs
+expression: render(&errors)
+input_file: tests/fixtures/invalid/syntax-error.toml
+---
+  × missing comma between key-value pairs, expected `,`
+   ╭─[syntax-error.toml:4:1]
+ 3 │ trigger = { every = "6h"
+ 4 │ action = { exec = ["true"] }
+   · ▲
+   ╰────
+
+`syntax-error.toml` has 1 error

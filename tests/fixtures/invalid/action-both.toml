@@ -1,0 +1,4 @@
+[[rule]]
+name = "both"
+trigger = "manual"
+action = { exec = ["true"], notify = "done" }

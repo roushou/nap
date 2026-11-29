@@ -1,0 +1,4 @@
+[[rule]]
+name = "broken"
+trigger = { every = "6h"
+action = { exec = ["true"] }

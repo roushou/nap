@@ -1,0 +1,209 @@
+# Makes a release of `main`. Run it from the Actions tab, or:
+#
+#     gh workflow run release                    # version derived from the commits
+#     gh workflow run release -f version=0.2.0   # version given
+#
+# 1. ci:      the checks pass on the commit being released.
+# 2. prepare: set the version in Cargo.toml and Cargo.lock, regenerate
+#             CHANGELOG.md, commit `chore(release): vX.Y.Z`, tag it, and push
+#             both to main at once.
+# 3. build:   a static binary for each target, from the tag, archived with its
+#             checksum.
+# 4. release: a GitHub Release with the git-cliff notes and the archives.
+# 5. publish: the crate on crates.io, through trusted publishing, unless that
+#             version is already there.
+#
+# Each step runs only if the ones before it succeeded. If a step after
+# `prepare` fails, use "Re-run failed jobs": the tag already exists, so
+# starting the workflow again would stop at `prepare`.
+
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to release, like 0.2.0. Leave empty to derive it from the commits since the last release."
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  ci:
+    name: CI
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/ci.yml
+
+  prepare:
+    name: version, changelog and tag
+    needs: ci
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # The commit CI just checked, with every tag for git-cliff.
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: git-cliff
+      - name: Decide the version
+        id: version
+        env:
+          REQUESTED: ${{ inputs.version }}
+        run: |
+          if [ -n "$REQUESTED" ]; then
+            version="${REQUESTED#v}"
+          else
+            version="$(git cliff --bumped-version)"
+            version="${version#v}"
+          fi
+          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::expected a version like 0.2.0, got '$version'"
+            exit 1
+          fi
+          tag="v$version"
+          if git rev-parse -q --verify "refs/tags/$tag" > /dev/null; then
+            echo "::error::$tag already exists: there is nothing new to release, or give a higher version"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+      - name: Set the version and regenerate the changelog
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          # The first `version = ` line of Cargo.toml is the package's.
+          awk -v version="$VERSION" '
+            !done && /^version = "/ { print "version = \"" version "\""; done = 1; next }
+            { print }
+          ' Cargo.toml > Cargo.toml.new
+          mv Cargo.toml.new Cargo.toml
+          # Rewrites the package's own entry in Cargo.lock.
+          cargo metadata --format-version 1 > /dev/null
+          actual="$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[0].version')"
+          if [ "$actual" != "$VERSION" ]; then
+            echo "::error::Cargo.toml says $actual after setting $VERSION"
+            exit 1
+          fi
+          git cliff --tag "$TAG" -o CHANGELOG.md
+      - name: Commit, tag and push
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "chore(release): $TAG"
+          git tag -a "$TAG" -m "$TAG"
+          # Fails, and pushes nothing, if main moved since CI checked it.
+          git push --atomic origin HEAD:refs/heads/main "refs/tags/$TAG"
+
+  build:
+    name: build (${{ matrix.target }})
+    needs: prepare
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - { target: aarch64-apple-darwin, os: macos-latest }
+          - { target: x86_64-apple-darwin, os: macos-latest }
+          - { target: x86_64-unknown-linux-musl, os: ubuntu-latest }
+          - { target: aarch64-unknown-linux-musl, os: ubuntu-24.04-arm }
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.prepare.outputs.tag }}
+      # rustup reads the toolchain from rust-toolchain.toml.
+      - run: rustup target add ${{ matrix.target }}
+      - run: cargo build --release --locked --target ${{ matrix.target }}
+      - name: Archive
+        env:
+          TAG: ${{ needs.prepare.outputs.tag }}
+          TARGET: ${{ matrix.target }}
+        run: |
+          name="nap-$TAG-$TARGET"
+          mkdir -p "dist/$name"
+          cp "target/$TARGET/release/nap" README.md LICENSE-MIT LICENSE-APACHE "dist/$name/"
+          tar -C dist -czf "dist/$name.tar.gz" "$name"
+          (cd dist && shasum -a 256 "$name.tar.gz" > "$name.tar.gz.sha256")
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.target }}
+          path: dist/*.tar.gz*
+          if-no-files-found: error
+
+  release:
+    name: GitHub Release
+    needs: [prepare, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.prepare.outputs.tag }}
+          # git-cliff needs the whole history and every tag.
+          fetch-depth: 0
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: git-cliff
+      - run: git cliff --latest --strip header -o release-notes.md
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+        run: |
+          gh release create "$TAG" dist/* \
+            --title "$TAG" \
+            --notes-file release-notes.md \
+            --verify-tag
+
+  publish:
+    name: crates.io
+    needs: [prepare, release]
+    runs-on: ubuntu-latest
+    environment: crates-io
+    permissions:
+      # Trusted publishing exchanges this OIDC token for a short-lived
+      # crates.io token; no long-lived secret is stored.
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.prepare.outputs.tag }}
+      # A version already on crates.io (the first release, published by hand
+      # before trusted publishing can be set up, or a re-run) is skipped.
+      - name: Check whether this version is already published
+        id: published
+        env:
+          TAG: ${{ needs.prepare.outputs.tag }}
+        run: |
+          status="$(curl -s -o /dev/null -w '%{http_code}' -A 'nap-release-workflow' \
+            "https://crates.io/api/v1/crates/nap-rs/${TAG#v}")"
+          echo "exists=$([ "$status" = 200 ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+      - uses: rust-lang/crates-io-auth-action@v1
+        if: steps.published.outputs.exists == 'false'
+        id: auth
+      - if: steps.published.outputs.exists == 'false'
+        run: cargo publish --locked
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}

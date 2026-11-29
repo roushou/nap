@@ -1,0 +1,5 @@
+[[rule]]
+name = "plugged-in"
+trigger = { every = "6h" }
+when = { power = "mains" }
+action = { exec = ["true"] }

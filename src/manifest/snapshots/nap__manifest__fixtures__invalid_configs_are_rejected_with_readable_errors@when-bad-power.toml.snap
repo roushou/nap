@@ -1,0 +1,14 @@
+---
+source: src/manifest/fixtures.rs
+expression: render(&errors)
+input_file: tests/fixtures/invalid/when-bad-power.toml
+---
+  × rule `plugged-in`: unknown power source `mains`, expected one of `ac`, `battery`
+   ╭─[when-bad-power.toml:4:18]
+ 3 │ trigger = { every = "6h" }
+ 4 │ when = { power = "mains" }
+   ·                  ───────
+ 5 │ action = { exec = ["true"] }
+   ╰────
+
+`when-bad-power.toml` has 1 error

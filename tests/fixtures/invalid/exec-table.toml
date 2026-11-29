@@ -1,0 +1,4 @@
+[[rule]]
+name = "nested"
+trigger = "manual"
+action = { exec = { argv = ["true"] } }

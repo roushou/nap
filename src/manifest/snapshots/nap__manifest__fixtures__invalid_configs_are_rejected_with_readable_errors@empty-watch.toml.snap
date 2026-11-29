@@ -1,0 +1,14 @@
+---
+source: src/manifest/fixtures.rs
+expression: render(&errors)
+input_file: tests/fixtures/invalid/empty-watch.toml
+---
+  × rule `nothing`: expected at least one path to watch, found an empty array
+   ╭─[empty-watch.toml:3:21]
+ 2 │ name = "nothing"
+ 3 │ trigger = { watch = [] }
+   ·                     ──
+ 4 │ action = { exec = ["true"] }
+   ╰────
+
+`empty-watch.toml` has 1 error

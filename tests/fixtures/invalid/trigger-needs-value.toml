@@ -1,0 +1,4 @@
+[[rule]]
+name = "bare"
+trigger = "every"
+action = { exec = ["true"] }

@@ -1,0 +1,5 @@
+[[rule]]
+name = "daily"
+trigger = { every = "6h" }
+schedule = "daily"
+action = { exec = ["true"] }

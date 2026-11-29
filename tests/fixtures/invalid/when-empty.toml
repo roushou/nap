@@ -1,0 +1,5 @@
+[[rule]]
+name = "always"
+trigger = { every = "6h" }
+when = {}
+action = { exec = ["true"] }

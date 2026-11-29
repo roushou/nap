@@ -1,0 +1,7 @@
+[[rule]]
+name = "typo"
+trigger = "manual"
+action = {
+  exec = ["cargo", "clean"],
+  timeot = "30m",
+}

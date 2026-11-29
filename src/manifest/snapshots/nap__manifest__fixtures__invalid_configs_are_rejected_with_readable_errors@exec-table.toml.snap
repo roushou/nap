@@ -1,0 +1,13 @@
+---
+source: src/manifest/fixtures.rs
+expression: render(&errors)
+input_file: tests/fixtures/invalid/exec-table.toml
+---
+  × rule `nested`: expected a command as an array of strings like `["cargo", "clean"]`, found a table
+   ╭─[exec-table.toml:4:19]
+ 3 │ trigger = "manual"
+ 4 │ action = { exec = { argv = ["true"] } }
+   ·                   ───────────────────
+   ╰────
+
+`exec-table.toml` has 1 error

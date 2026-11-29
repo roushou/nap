@@ -1,0 +1,4 @@
+[[rule]]
+name = "boot"
+trigger = "startup"
+action = { exec = ["true"] }

@@ -1,0 +1,11 @@
+---
+source: src/cli/output/mod.rs
+expression: "dry_run(\"tidy\", &[Planned::Exec(command())])"
+---
+rule `tidy` would run:
+  cargo sweep --time 14 -r '/home/nap/my code' 'it'\''s' ''
+  in /home/nap/code
+  with GREETING='hi there'
+  with NO_COLOR=1
+  for at most 30m
+dry run: nothing was run and nothing was recorded

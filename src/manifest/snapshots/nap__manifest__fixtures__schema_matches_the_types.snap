@@ -1,0 +1,524 @@
+---
+source: src/manifest/fixtures.rs
+expression: "serde_json::to_string_pretty(&nap_manifest::schema()).unwrap()"
+---
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Nap config",
+  "description": "A whole Nap config file.",
+  "type": "object",
+  "properties": {
+    "rule": {
+      "description": "The rules, one per `[[rule]]` block.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Rule"
+      }
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "Action": {
+      "description": "What a rule does when it runs.\n\nThe key that names the action (`exec` or `notify`) holds its main value,\nand that action's options sit next to it in the same table:\n\n```toml\naction = { exec = [\"cargo\", \"sweep\", \"-r\", \"~/code\"], timeout = \"30m\" }\naction = { notify = \"Disk is almost full\", title = \"Nap\" }\n```",
+      "anyOf": [
+        {
+          "description": "Run a command.",
+          "$ref": "#/$defs/ExecAction"
+        },
+        {
+          "description": "Show a desktop notification.",
+          "$ref": "#/$defs/NotifyAction"
+        }
+      ]
+    },
+    "Age": {
+      "description": "A duration greater than zero: a whole number and a unit (`s`, `m`, `h`, `d` or `w`), optionally several in a row, like `1h 30m`.",
+      "type": "string",
+      "examples": [
+        "30m",
+        "6h",
+        "1h 30m",
+        "7d"
+      ],
+      "pattern": "^[0-9]+[smhdw]( *[0-9]+[smhdw])*$"
+    },
+    "AgeComparison": {
+      "description": "What the value must be. Give `below`, `above`, or both for a range; both are exclusive.",
+      "type": "object",
+      "properties": {
+        "above": {
+          "$ref": "#/$defs/Age"
+        },
+        "below": {
+          "$ref": "#/$defs/Age"
+        }
+      },
+      "additionalProperties": false,
+      "anyOf": [
+        {
+          "required": [
+            "below"
+          ]
+        },
+        {
+          "required": [
+            "above"
+          ]
+        }
+      ]
+    },
+    "Argv": {
+      "description": "A command as an array: the program, then its arguments. Not run through a shell; a leading `~/` in any element expands to the home directory.",
+      "type": "array",
+      "examples": [
+        [
+          "cargo",
+          "sweep",
+          "--time",
+          "14",
+          "-r",
+          "~/code"
+        ]
+      ],
+      "items": {
+        "type": "string"
+      },
+      "minItems": 1
+    },
+    "Bytes": {
+      "description": "A size: a whole number and a unit. `B`, decimal `KB`, `MB`, `GB`, `TB`, or binary `KiB`, `MiB`, `GiB`, `TiB`.",
+      "type": "string",
+      "examples": [
+        "30GiB",
+        "500MB"
+      ],
+      "pattern": "^[0-9]+(B|KB|MB|GB|TB|KiB|MiB|GiB|TiB)$"
+    },
+    "BytesComparison": {
+      "description": "What the value must be. Give `below`, `above`, or both for a range; both are exclusive.",
+      "type": "object",
+      "properties": {
+        "above": {
+          "$ref": "#/$defs/Bytes"
+        },
+        "below": {
+          "$ref": "#/$defs/Bytes"
+        }
+      },
+      "additionalProperties": false,
+      "anyOf": [
+        {
+          "required": [
+            "below"
+          ]
+        },
+        {
+          "required": [
+            "above"
+          ]
+        }
+      ]
+    },
+    "ConfigPath": {
+      "description": "An absolute path, or a path under the home directory starting with `~/`.",
+      "type": "string",
+      "examples": [
+        "~/code",
+        "/var/tmp"
+      ],
+      "pattern": "^(/|~$|~/)"
+    },
+    "DirSource": {
+      "description": "Directories found by searching under a root for ones that contain an\nentry with a given name.\n\nThe search does not follow symlinks, does not enter hidden directories,\nand does not look inside a directory that has already matched, so a\nproject with nested members is one item.",
+      "type": "object",
+      "properties": {
+        "containing": {
+          "description": "The name of a file or directory that marks an item, such as\n`Cargo.toml`, `package.json` or `.git`.",
+          "$ref": "#/$defs/EntryName"
+        },
+        "under": {
+          "description": "The directory to search.",
+          "$ref": "#/$defs/ConfigPath"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "under",
+        "containing"
+      ]
+    },
+    "DiskFree": {
+      "description": "A test on the free space of a volume. Give `below`, `above`, or both.",
+      "type": "object",
+      "properties": {
+        "above": {
+          "description": "Holds when more than this is free.",
+          "$ref": "#/$defs/Bytes"
+        },
+        "below": {
+          "description": "Holds when less than this is free.",
+          "$ref": "#/$defs/Bytes"
+        },
+        "path": {
+          "description": "Any path on the volume to measure. Defaults to the home directory.",
+          "$ref": "#/$defs/ConfigPath"
+        }
+      },
+      "additionalProperties": false,
+      "anyOf": [
+        {
+          "required": [
+            "below"
+          ]
+        },
+        {
+          "required": [
+            "above"
+          ]
+        }
+      ]
+    },
+    "EntryName": {
+      "description": "The name of a file or directory, without any `/`.",
+      "type": "string",
+      "examples": [
+        "Cargo.toml",
+        "package.json",
+        ".git"
+      ],
+      "pattern": "^(?!\\.{1,2}$)[^/]+$"
+    },
+    "ExecAction": {
+      "description": "Run a command.",
+      "type": "object",
+      "properties": {
+        "cwd": {
+          "description": "Directory to run the command in.",
+          "$ref": "#/$defs/ConfigPath"
+        },
+        "env": {
+          "description": "Environment variables to set for the command, on top of Nap's own\nenvironment.",
+          "type": "object",
+          "additionalProperties": false,
+          "patternProperties": {
+            "^[A-Za-z_][A-Za-z0-9_]*$": {
+              "type": "string"
+            }
+          }
+        },
+        "exec": {
+          "description": "The command to run, as an array: the program, then its arguments.",
+          "$ref": "#/$defs/Argv"
+        },
+        "timeout": {
+          "description": "Stop the command if it runs longer than this.",
+          "$ref": "#/$defs/Timeout"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "exec"
+      ]
+    },
+    "First": {
+      "description": "Which items come first.",
+      "oneOf": [
+        {
+          "description": "The biggest measured path first.",
+          "type": "string",
+          "const": "largest"
+        },
+        {
+          "description": "The smallest measured path first.",
+          "type": "string",
+          "const": "smallest"
+        },
+        {
+          "description": "The longest-untouched measured path first.",
+          "type": "string",
+          "const": "oldest"
+        },
+        {
+          "description": "The most recently modified measured path first.",
+          "type": "string",
+          "const": "newest"
+        }
+      ]
+    },
+    "ForEach": {
+      "description": "Runs the rule's action once in each of several directories.\n\n```toml\nfor-each = {\n  dir = { under = \"~/code\", containing = \"Cargo.toml\" },\n  measure = \"target\",\n  where = { size = { above = \"1GiB\" }, age = { above = \"14d\" } },\n  first = \"largest\",\n  until = { disk-free = { above = \"50GiB\" } },\n}\n```\n\nThe action runs with each item as its working directory, one item at a\ntime. Nothing in the action names the item; its path is also available\nto the command as the environment variable `NAP_ITEM`.",
+      "type": "object",
+      "properties": {
+        "dir": {
+          "description": "Where the items come from: directories that contain a named entry.",
+          "$ref": "#/$defs/DirSource"
+        },
+        "first": {
+          "description": "Which items come first. Ordered by path if left out.",
+          "$ref": "#/$defs/First"
+        },
+        "measure": {
+          "description": "A path inside each item that `size`, `age` and `first` look at. The\nitem itself if left out. Items without this path are passed over.",
+          "$ref": "#/$defs/RelativePath"
+        },
+        "until": {
+          "description": "Stop going through the items once this holds. Checked before each\nitem. Facts about the machine, as in `when`.",
+          "$ref": "#/$defs/When"
+        },
+        "where": {
+          "description": "What must be true of an item for the action to run in it.",
+          "$ref": "#/$defs/Where"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "dir"
+      ]
+    },
+    "Interval": {
+      "description": "A duration greater than zero: a whole number and a unit (`s`, `m`, `h`, `d` or `w`), optionally several in a row, like `1h 30m`.",
+      "type": "string",
+      "examples": [
+        "30m",
+        "6h",
+        "1h 30m",
+        "7d"
+      ],
+      "pattern": "^[0-9]+[smhdw]( *[0-9]+[smhdw])*$"
+    },
+    "NotifyAction": {
+      "description": "Show a desktop notification.",
+      "type": "object",
+      "properties": {
+        "notify": {
+          "description": "The text of the notification.",
+          "type": "string"
+        },
+        "title": {
+          "description": "The notification's title. Defaults to the rule's name.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "notify"
+      ]
+    },
+    "PowerSource": {
+      "description": "What the machine is running on.",
+      "oneOf": [
+        {
+          "description": "Mains power, or a machine with no battery.",
+          "type": "string",
+          "const": "ac"
+        },
+        {
+          "description": "Its own battery.",
+          "type": "string",
+          "const": "battery"
+        }
+      ]
+    },
+    "RelativePath": {
+      "description": "A path inside the item: relative, with no `.` or `..` parts.",
+      "type": "string",
+      "examples": [
+        "target",
+        "build/out"
+      ],
+      "pattern": "^(?!~(/|$))(?!\\.{1,2}(/|$))[^/]+(/(?!\\.{1,2}(/|$))[^/]+)*$"
+    },
+    "Rule": {
+      "description": "One rule: when something should happen, and what to do.",
+      "type": "object",
+      "properties": {
+        "action": {
+          "description": "What the rule does.",
+          "$ref": "#/$defs/Action"
+        },
+        "for-each": {
+          "description": "Run the action once in each of several directories, instead of\nonce. The action then runs with each item as its working directory.",
+          "$ref": "#/$defs/ForEach"
+        },
+        "name": {
+          "description": "Unique name of the rule, used by `nap run <rule>` and in the history.",
+          "$ref": "#/$defs/RuleName"
+        },
+        "trigger": {
+          "description": "When the rule runs.",
+          "$ref": "#/$defs/Trigger"
+        },
+        "when": {
+          "description": "What must also be true of the machine for the rule to run when its\ntrigger fires. If left out, the rule runs every time.",
+          "$ref": "#/$defs/When"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "trigger",
+        "action"
+      ]
+    },
+    "RuleName": {
+      "description": "Unique name of the rule: letters, digits, `-` and `_`, starting with a letter or digit.",
+      "type": "string",
+      "maxLength": 64,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+    },
+    "TimeOfDay": {
+      "description": "A local time of day on a 24-hour clock, written `HH:MM`.",
+      "type": "string",
+      "examples": [
+        "03:00",
+        "18:30"
+      ],
+      "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+    },
+    "Timeout": {
+      "description": "A duration greater than zero: a whole number and a unit (`s`, `m`, `h`, `d` or `w`), optionally several in a row, like `1h 30m`.",
+      "type": "string",
+      "examples": [
+        "30m",
+        "6h",
+        "1h 30m",
+        "7d"
+      ],
+      "pattern": "^[0-9]+[smhdw]( *[0-9]+[smhdw])*$"
+    },
+    "Trigger": {
+      "description": "When a rule runs.\n\nExternally tagged: the variant name is the key. Triggers that carry a\nvalue are one-key tables, the others are bare strings.\n\n```toml\ntrigger = { every = \"6h\" }\ntrigger = { at = \"03:00\" }\ntrigger = { watch = [\"~/Downloads\"] }\ntrigger = \"login\"\ntrigger = \"manual\"\n```",
+      "oneOf": [
+        {
+          "description": "Run periodically, once per interval: `{ every = \"6h\" }`.",
+          "type": "object",
+          "properties": {
+            "every": {
+              "$ref": "#/$defs/Interval"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "every"
+          ]
+        },
+        {
+          "description": "Run once a day at a local time: `{ at = \"03:00\" }`.",
+          "type": "object",
+          "properties": {
+            "at": {
+              "$ref": "#/$defs/TimeOfDay"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "at"
+          ]
+        },
+        {
+          "description": "Run when something changes under any of these paths:\n`{ watch = [\"~/Downloads\"] }`.",
+          "type": "object",
+          "properties": {
+            "watch": {
+              "$ref": "#/$defs/WatchPaths"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "watch"
+          ]
+        },
+        {
+          "description": "Run when the user logs in: `\"login\"`.",
+          "type": "string",
+          "const": "login"
+        },
+        {
+          "description": "Run only when asked to, with `nap run <rule>`: `\"manual\"`.",
+          "type": "string",
+          "const": "manual"
+        }
+      ]
+    },
+    "WatchPaths": {
+      "description": "The paths of a `watch` trigger: at least one.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/ConfigPath"
+      },
+      "minItems": 1
+    },
+    "When": {
+      "description": "What must hold for a rule to run when its trigger fires. Every fact\nnamed in the table must hold; `any`, `all` and `not` combine tables.",
+      "type": "object",
+      "properties": {
+        "all": {
+          "description": "Every one of these conditions must hold. Only needed to test the\nsame fact twice.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/When"
+          },
+          "minItems": 1
+        },
+        "any": {
+          "description": "At least one of these conditions must hold.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/When"
+          },
+          "minItems": 1
+        },
+        "disk-free": {
+          "description": "Free space on a volume.",
+          "$ref": "#/$defs/DiskFree"
+        },
+        "not": {
+          "description": "This condition must not hold.",
+          "$ref": "#/$defs/When"
+        },
+        "power": {
+          "description": "What the machine is running on: `\"ac\"` or `\"battery\"`.",
+          "$ref": "#/$defs/PowerSource"
+        }
+      },
+      "additionalProperties": false,
+      "minProperties": 1
+    },
+    "Where": {
+      "description": "What must be true of an item. Every fact named in the table must hold;\n`any`, `all` and `not` combine tables.",
+      "type": "object",
+      "properties": {
+        "age": {
+          "description": "How long ago anything under the measured path was last modified.",
+          "$ref": "#/$defs/AgeComparison"
+        },
+        "all": {
+          "description": "Every one of these conditions must hold. Only needed to test the\nsame fact twice.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Where"
+          },
+          "minItems": 1
+        },
+        "any": {
+          "description": "At least one of these conditions must hold.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Where"
+          },
+          "minItems": 1
+        },
+        "not": {
+          "description": "This condition must not hold.",
+          "$ref": "#/$defs/Where"
+        },
+        "size": {
+          "description": "The total size of everything under the measured path.",
+          "$ref": "#/$defs/BytesComparison"
+        }
+      },
+      "additionalProperties": false,
+      "minProperties": 1
+    }
+  }
+}

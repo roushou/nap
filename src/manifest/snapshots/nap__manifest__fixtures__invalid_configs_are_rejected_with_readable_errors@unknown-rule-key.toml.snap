@@ -1,0 +1,14 @@
+---
+source: src/manifest/fixtures.rs
+expression: render(&errors)
+input_file: tests/fixtures/invalid/unknown-rule-key.toml
+---
+  × rule `daily`: unknown key `schedule`, expected one of `name`, `trigger`, `when`, `for-each`, `action`
+   ╭─[unknown-rule-key.toml:4:1]
+ 3 │ trigger = { every = "6h" }
+ 4 │ schedule = "daily"
+   · ────────
+ 5 │ action = { exec = ["true"] }
+   ╰────
+
+`unknown-rule-key.toml` has 1 error

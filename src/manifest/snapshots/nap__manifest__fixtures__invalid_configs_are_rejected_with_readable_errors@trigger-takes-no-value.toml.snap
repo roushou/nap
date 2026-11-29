@@ -1,0 +1,14 @@
+---
+source: src/manifest/fixtures.rs
+expression: render(&errors)
+input_file: tests/fixtures/invalid/trigger-takes-no-value.toml
+---
+  × rule `chatty`: trigger `login` takes no value, write `trigger = "login"`
+   ╭─[trigger-takes-no-value.toml:3:11]
+ 2 │ name = "chatty"
+ 3 │ trigger = { login = true }
+   ·           ────────────────
+ 4 │ action = { exec = ["true"] }
+   ╰────
+
+`trigger-takes-no-value.toml` has 1 error

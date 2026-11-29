@@ -1,0 +1,14 @@
+---
+source: src/manifest/fixtures.rs
+expression: render(&errors)
+input_file: tests/fixtures/invalid/two-triggers.toml
+---
+  × rule `greedy`: a trigger is a single key and its value, found extra key `every`
+   ╭─[two-triggers.toml:3:13]
+ 2 │ name = "greedy"
+ 3 │ trigger = { every = "6h", at = "03:00" }
+   ·             ─────
+ 4 │ action = { exec = ["true"] }
+   ╰────
+
+`two-triggers.toml` has 1 error

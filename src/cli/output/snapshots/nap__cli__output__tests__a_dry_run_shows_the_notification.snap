@@ -1,0 +1,8 @@
+---
+source: src/cli/output/mod.rs
+expression: "dry_run(\"warn\", &[Planned::Notify(notification)])"
+---
+rule `warn` would show a notification:
+  title: Nap
+  text: Disk is almost full
+dry run: nothing was run and nothing was recorded

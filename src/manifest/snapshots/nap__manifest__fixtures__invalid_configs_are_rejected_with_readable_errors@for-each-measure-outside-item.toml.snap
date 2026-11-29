@@ -1,0 +1,14 @@
+---
+source: src/manifest/fixtures.rs
+expression: render(&errors)
+input_file: tests/fixtures/invalid/for-each-measure-outside-item.toml
+---
+  × rule `sweep`: expected a path inside the item like `target` or `build/out`, found `../shared-target`
+   ╭─[for-each-measure-outside-item.toml:6:13]
+ 5 │   dir = { under = "~/code", containing = "Cargo.toml" },
+ 6 │   measure = "../shared-target",
+   ·             ──────────────────
+ 7 │ }
+   ╰────
+
+`for-each-measure-outside-item.toml` has 1 error
