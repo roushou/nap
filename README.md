@@ -41,6 +41,8 @@ nap next                     # show when each rule is next due
 nap history                  # show past runs
 ```
 
+`check`, `run --dry-run`, `next` and `history` take `--json` for scripts and agents; see [JSON output](docs/cli.md#json-output).
+
 ## Documentation
 
 | Document                               | Contents                                                                |
