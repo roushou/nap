@@ -89,7 +89,7 @@ Shows, for every rule or for `<rule>`, its trigger, when it last started (local 
 | `at login`        | A `login` rule: when the scheduler starts                                                           |
 | only by `nap run` | A `manual` rule                                                                                     |
 
-``, if \``when\` holds``is added for a rule with a``when`: the scheduler skips that turn if the condition does not hold then. See [Scheduling](scheduling.md#triggers).
+For a rule with a `when`, NEXT ends in "if `when` holds": the scheduler skips that turn if the condition does not hold then. See [Scheduling](scheduling.md#triggers).
 
 With `--json`, see [Next](#next).
 
