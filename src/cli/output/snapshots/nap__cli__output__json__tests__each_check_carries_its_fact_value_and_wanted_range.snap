@@ -1,0 +1,76 @@
+---
+source: src/cli/output/json.rs
+expression: "dry_run(\"reclaim-rust-targets\", &[], Some(&evaluation))"
+---
+{
+  "rule": "reclaim-rust-targets",
+  "actions": [],
+  "when": {
+    "holds": false,
+    "checks": [
+      {
+        "text": "disk-free of `/home/nap` is 42.0GiB, wanted below 30GiB",
+        "holds": false,
+        "fact": "disk-free",
+        "path": "/home/nap",
+        "value": 45097156608,
+        "wanted": {
+          "below": 32212254720
+        }
+      },
+      {
+        "text": "any of",
+        "holds": true,
+        "group": "any",
+        "parts": [
+          {
+            "text": "power is ac, wanted ac",
+            "holds": true,
+            "fact": "power",
+            "value": "ac",
+            "wanted": "ac"
+          },
+          {
+            "text": "not",
+            "holds": true,
+            "group": "not",
+            "parts": [
+              {
+                "text": "power is ac, wanted battery",
+                "holds": false,
+                "fact": "power",
+                "value": "ac",
+                "wanted": "battery"
+              }
+            ]
+          },
+          {
+            "text": "all of",
+            "holds": false,
+            "group": "all",
+            "parts": [
+              {
+                "text": "disk-free of `/home/nap/code` is 42.0GiB, wanted above 1GiB and below 1TiB",
+                "holds": true,
+                "fact": "disk-free",
+                "path": "/home/nap/code",
+                "value": 45097156608,
+                "wanted": {
+                  "below": 1099511627776,
+                  "above": 1073741824
+                }
+              },
+              {
+                "text": "power is ac, wanted battery",
+                "holds": false,
+                "fact": "power",
+                "value": "ac",
+                "wanted": "battery"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

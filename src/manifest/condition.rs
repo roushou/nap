@@ -296,13 +296,11 @@ impl<T: PartialOrd + fmt::Display> Comparison<T> {
     }
 
     /// The value that must not be reached, if any.
-    #[cfg(test)]
     pub fn below(&self) -> Option<&T> {
         self.below.as_ref()
     }
 
     /// The value that must be exceeded, if any.
-    #[cfg(test)]
     pub fn above(&self) -> Option<&T> {
         self.above.as_ref()
     }

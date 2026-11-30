@@ -553,10 +553,22 @@ mod tests {
         insta::assert_snapshot!(dry_run("warn", &[Planned::Notify(notification)], None));
     }
 
+    /// A check for the text output, which reads only `text`, `holds` and
+    /// `parts`; `kind` is a stand-in.
     fn check(text: &str, holds: bool, parts: Vec<Check>) -> Check {
+        let kind = match text {
+            "any of" => crate::engine::CheckKind::Any,
+            "all of" => crate::engine::CheckKind::All,
+            "not" => crate::engine::CheckKind::Not,
+            _ => crate::engine::CheckKind::Power {
+                power: crate::manifest::PowerSource::Ac,
+                wanted: crate::manifest::PowerSource::Ac,
+            },
+        };
         Check {
             text: text.to_owned(),
             holds,
+            kind,
             parts,
         }
     }

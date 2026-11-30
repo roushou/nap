@@ -172,7 +172,28 @@ From `nap run <rule> --dry-run --json`:
 | `for_each` | `for-each` rules only: `found`, `unmeasured`, the `items` in the order they would be visited, and `until`; or `{ "error" }` if the items cannot be found |
 | `when`     | Rules with `when` only: whether it holds right now (`nap run` ignores it; the scheduler would not)                                                       |
 
-A condition (`when`, `until`) is `{ "holds", "checks" }`, or `{ "error" }` when a fact cannot be read. Each check has `text`, which says what was tested and what was found, `holds`, and for a group (`any of`, `all of`, `not`) its `parts`. For a `for-each` rule the `exec` has no `cwd`: it runs in each item.
+A condition (`when`, `until`) is `{ "holds", "checks" }`, or `{ "error" }` when a fact cannot be read. Each check has `text`, which says for people what was tested and what was found, and `holds`. The other keys say the same for programs:
+
+```json
+{
+  "text": "disk-free of `/home/me` is 42.0GiB, wanted below 30GiB",
+  "holds": false,
+  "fact": "disk-free",
+  "path": "/home/me",
+  "value": 45097156608,
+  "wanted": { "below": 32212254720 }
+}
+```
+
+| Key      | Value                                                                                                     |
+| -------- | --------------------------------------------------------------------------------------------------------- |
+| `fact`   | A fact's key in the config: `disk-free` or `power`                                                        |
+| `path`   | Where a fact that measures a place was read, with `~` expanded                                            |
+| `value`  | What was read: whole bytes for a size, the config's word (`ac`) otherwise                                 |
+| `wanted` | `{ "below", "above" }` with either or both, in the units of `value`; or the one word a fact must equal    |
+| `group`  | `any`, `all` or `not`, with its `parts`. A table of several facts inside `any` or `all` is an `all` group |
+
+For a `for-each` rule the `exec` has no `cwd`: it runs in each item.
 
 ### Next
 

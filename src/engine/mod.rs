@@ -28,7 +28,7 @@ pub use effects::{
     CommandSpec, DryRun, EffectError, ExecOutcome, Live, Notification, Notifier, Planned,
     ProcessRunner,
 };
-pub use facts::{Check, Evaluation, FactError, Facts, evaluate};
+pub use facts::{Check, CheckKind, Evaluation, FactError, Facts, evaluate};
 pub use history::{HistoryStore, JsonlHistory, RunReason, RunRecord, RunResult};
 pub use items::{ItemError, Items, Measured, Selection, select};
 pub use run::{

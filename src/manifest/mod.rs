@@ -27,7 +27,7 @@ mod time_of_day;
 mod trigger;
 
 pub use action::{Action, ExecAction, NotifyAction};
-pub use condition::{PowerSource, When};
+pub use condition::{Comparison, PowerSource, When};
 pub use diagnostic::ConfigDiagnostic;
 pub use duration::Age;
 pub use for_each::{First, ForEach, Where};

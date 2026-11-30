@@ -1,8 +1,8 @@
 //! Facts about the machine, and deciding whether a `when` condition holds.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
-use crate::manifest::{Bytes, PowerSource, When};
+use crate::manifest::{Bytes, Comparison, PowerSource, When};
 
 /// Reads facts about the machine. Implemented per platform.
 ///
@@ -46,8 +46,39 @@ pub struct Check {
     pub text: String,
     /// Whether this part holds.
     pub holds: bool,
+    /// What was tested and found, for programs; `text` says it for people.
+    pub kind: CheckKind,
     /// The parts of a group (`any of`, `all of`, `not`); empty for a fact.
     pub parts: Vec<Check>,
+}
+
+/// What a [`Check`] tested: a fact, with what was read and what was wanted,
+/// or a group of checks.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum CheckKind {
+    /// Free space on the volume that holds `path`.
+    DiskFree {
+        /// Where it was measured, with `~` expanded.
+        path: PathBuf,
+        /// The free space found.
+        free: Bytes,
+        /// What it had to be.
+        wanted: Comparison<Bytes>,
+    },
+    /// What the machine runs on.
+    Power {
+        /// The power source found.
+        power: PowerSource,
+        /// The one it had to be.
+        wanted: PowerSource,
+    },
+    /// `any`: at least one part must hold.
+    Any,
+    /// `all`, or a table of several facts inside `any` or `all`: every part
+    /// must hold.
+    All,
+    /// `not`: its one part must not hold.
+    Not,
 }
 
 impl Evaluation {
@@ -64,10 +95,11 @@ impl Evaluation {
 }
 
 impl Check {
-    fn fact(text: String, holds: bool) -> Self {
+    fn fact(text: String, holds: bool, kind: CheckKind) -> Self {
         Self {
             text,
             holds,
+            kind,
             parts: Vec::new(),
         }
     }
@@ -121,7 +153,15 @@ fn table(when: &When, home: Option<&Path>, facts: &mut dyn Facts) -> Result<Vec<
             free.approximately(),
             disk_free.range
         );
-        checks.push(Check::fact(text, disk_free.range.holds(&free)));
+        checks.push(Check::fact(
+            text,
+            disk_free.range.holds(&free),
+            CheckKind::DiskFree {
+                path,
+                free,
+                wanted: disk_free.range,
+            },
+        ));
     }
 
     if let Some(wanted) = when.power {
@@ -129,6 +169,7 @@ fn table(when: &When, home: Option<&Path>, facts: &mut dyn Facts) -> Result<Vec<
         checks.push(Check::fact(
             format!("power is {power}, wanted {wanted}"),
             power == wanted,
+            CheckKind::Power { power, wanted },
         ));
     }
 
@@ -138,6 +179,7 @@ fn table(when: &When, home: Option<&Path>, facts: &mut dyn Facts) -> Result<Vec<
         checks.push(Check {
             text: "any of".to_owned(),
             holds,
+            kind: CheckKind::Any,
             parts,
         });
     }
@@ -148,6 +190,7 @@ fn table(when: &When, home: Option<&Path>, facts: &mut dyn Facts) -> Result<Vec<
         checks.push(Check {
             text: "all of".to_owned(),
             holds,
+            kind: CheckKind::All,
             parts,
         });
     }
@@ -157,6 +200,7 @@ fn table(when: &When, home: Option<&Path>, facts: &mut dyn Facts) -> Result<Vec<
         checks.push(Check {
             text: "not".to_owned(),
             holds: !inner.holds,
+            kind: CheckKind::Not,
             parts: vec![inner],
         });
     }
@@ -188,6 +232,7 @@ fn as_one(mut checks: Vec<Check>) -> Check {
     Check {
         text: "all of".to_owned(),
         holds,
+        kind: CheckKind::All,
         parts: checks,
     }
 }

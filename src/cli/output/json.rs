@@ -13,8 +13,8 @@ use jiff::Timestamp;
 use serde::Serialize;
 
 use crate::engine::{
-    Check, CommandSpec, Evaluation, FactError, ItemError, Next, Notification, Planned, RunRecord,
-    Selection,
+    Check, CheckKind, CommandSpec, Evaluation, FactError, ItemError, Next, Notification, Planned,
+    RunRecord, Selection,
 };
 use crate::manifest::{ConfigDiagnostic, Trigger};
 
@@ -298,22 +298,84 @@ impl From<&Result<Evaluation, FactError>> for ConditionReport {
 }
 
 /// One part of a condition: a fact with what was found, or a group (`any
-/// of`, `all of`, `not`) with its parts.
+/// of`, `all of`, `not`) with its parts. `text` is for people; the other
+/// keys say the same for programs.
 #[derive(Serialize)]
 struct PartReport {
     text: String,
     holds: bool,
+    /// The fact's key in the config: `disk-free`, `power`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    fact: Option<&'static str>,
+    /// Where a fact that measures a place was read, with `~` expanded.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    path: Option<String>,
+    /// What was read: whole bytes for a size, the config's word otherwise.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    value: Option<Reading>,
+    /// What the fact had to be, in the same units as `value`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    wanted: Option<Wanted>,
+    /// For a group: `any`, `all` or `not`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    group: Option<&'static str>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     parts: Vec<PartReport>,
 }
 
+#[derive(Serialize)]
+#[serde(untagged)]
+enum Reading {
+    Bytes(u64),
+    Word(&'static str),
+}
+
+/// A comparison, `{ "below": …, "above": … }` with either or both, or the
+/// one value a fact must equal.
+#[derive(Serialize)]
+#[serde(untagged)]
+enum Wanted {
+    Range {
+        #[serde(skip_serializing_if = "Option::is_none")]
+        below: Option<u64>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        above: Option<u64>,
+    },
+    Exactly(&'static str),
+}
+
 impl From<&Check> for PartReport {
     fn from(check: &Check) -> Self {
-        Self {
+        let mut report = Self {
             text: check.text.clone(),
             holds: check.holds,
+            fact: None,
+            path: None,
+            value: None,
+            wanted: None,
+            group: None,
             parts: check.parts.iter().map(Self::from).collect(),
+        };
+        match &check.kind {
+            CheckKind::DiskFree { path, free, wanted } => {
+                report.fact = Some("disk-free");
+                report.path = Some(path.to_string_lossy().into_owned());
+                report.value = Some(Reading::Bytes(free.get()));
+                report.wanted = Some(Wanted::Range {
+                    below: wanted.below().map(|bytes| bytes.get()),
+                    above: wanted.above().map(|bytes| bytes.get()),
+                });
+            }
+            CheckKind::Power { power, wanted } => {
+                report.fact = Some("power");
+                report.value = Some(Reading::Word(power.as_str()));
+                report.wanted = Some(Wanted::Exactly(wanted.as_str()));
+            }
+            CheckKind::Any => report.group = Some("any"),
+            CheckKind::All => report.group = Some("all"),
+            CheckKind::Not => report.group = Some("not"),
         }
+        report
     }
 }
 
@@ -345,4 +407,48 @@ enum NextDue {
     AtLogin,
     Manual,
     Unknown,
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::Path;
+
+    use crate::engine::{Facts, evaluate};
+    use crate::manifest::{Bytes, PowerSource};
+
+    use super::*;
+
+    /// 42GiB free everywhere, on mains power.
+    struct Fixed;
+
+    impl Facts for Fixed {
+        fn disk_free(&mut self, _path: &Path) -> Result<Bytes, FactError> {
+            Ok(Bytes::new(42 << 30))
+        }
+
+        fn power(&mut self) -> Result<PowerSource, FactError> {
+            Ok(PowerSource::Ac)
+        }
+    }
+
+    #[test]
+    fn each_check_carries_its_fact_value_and_wanted_range() {
+        let text = r#"[[rule]]
+name = "reclaim-rust-targets"
+trigger = { every = "6h" }
+when = { disk-free = { below = "30GiB" }, any = [
+  { power = "ac" },
+  { not = { power = "battery" } },
+  { disk-free = { path = "~/code", above = "1GiB", below = "1TiB" }, power = "battery" },
+] }
+action = { exec = ["cargo", "clean"] }
+"#;
+        let rules = crate::manifest::load_str("nap.toml", text)
+            .unwrap()
+            .into_config()
+            .rules;
+        let when = rules[0].when.as_ref().unwrap();
+        let evaluation = evaluate(when, Some(Path::new("/home/nap")), &mut Fixed);
+        insta::assert_snapshot!(dry_run("reclaim-rust-targets", &[], Some(&evaluation)));
+    }
 }
