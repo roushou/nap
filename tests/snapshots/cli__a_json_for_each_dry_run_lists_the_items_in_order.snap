@@ -1,0 +1,33 @@
+---
+source: tests/cli.rs
+expression: dry.stdout
+---
+{
+  "rule": "sweep",
+  "actions": [
+    {
+      "exec": {
+        "argv": [
+          "visit",
+          "clean"
+        ]
+      }
+    }
+  ],
+  "for_each": {
+    "found": 4,
+    "unmeasured": 1,
+    "items": [
+      {
+        "path": "[HOME]/code/bravo",
+        "size_bytes": 300,
+        "age_ms": [AGE]
+      },
+      {
+        "path": "[HOME]/code/alpha",
+        "size_bytes": 20,
+        "age_ms": [AGE]
+      }
+    ]
+  }
+}

@@ -35,7 +35,6 @@ impl Bytes {
     }
 
     /// The size in bytes.
-    #[cfg(test)]
     pub fn get(self) -> u64 {
         self.0
     }

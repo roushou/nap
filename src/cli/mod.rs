@@ -41,10 +41,16 @@ impl Cli {
     pub fn run(self, env: &Env) -> ExitCode {
         let files = Files::new(env, self.config);
         let result = match self.command {
-            Command::Check => commands::check::execute(&files, env),
-            Command::Run { rule, dry_run } => commands::run::execute(&files, env, &rule, dry_run),
+            Command::Check { json } => commands::check::execute(&files, env, json),
+            Command::Run {
+                rule,
+                dry_run,
+                json,
+            } => commands::run::execute(&files, env, &rule, dry_run, json),
             Command::Daemon { log_file } => commands::daemon::execute(&files, env, log_file),
-            Command::History { rule } => commands::history::execute(&files, rule.as_deref()),
+            Command::History { rule, json } => {
+                commands::history::execute(&files, rule.as_deref(), json)
+            }
             Command::Service { action } => commands::service::execute(&action, &files, env),
             Command::Schema => commands::schema::execute(),
         };
@@ -61,7 +67,11 @@ enum Command {
     ///
     /// Checks the config against the schema, that rule names are unique, that
     /// the paths it mentions exist, and that every command can be found.
-    Check,
+    Check {
+        /// Print the result as JSON on standard output.
+        #[arg(long)]
+        json: bool,
+    },
     /// Run one rule now, whatever its trigger.
     ///
     /// The command's output is passed through. Exits non-zero if the rule's
@@ -73,6 +83,9 @@ enum Command {
         /// anything.
         #[arg(long)]
         dry_run: bool,
+        /// Print the dry run as JSON on standard output. Needs `--dry-run`.
+        #[arg(long, requires = "dry_run")]
+        json: bool,
     },
     /// Run the scheduler: stay running and start rules when they are due.
     ///
@@ -94,6 +107,10 @@ enum Command {
     History {
         /// Only show runs of this rule.
         rule: Option<String>,
+        /// Print the runs as JSON Lines, one record per line, as the history
+        /// file stores them.
+        #[arg(long)]
+        json: bool,
     },
     /// Print the JSON Schema of the config, for editor support.
     Schema,
@@ -133,7 +150,7 @@ mod tests {
         ] {
             let cli = Cli::try_parse_from(args).unwrap();
             assert_eq!(cli.config, Some(PathBuf::from("a.toml")));
-            assert!(matches!(cli.command, Command::Check));
+            assert!(matches!(cli.command, Command::Check { json: false }));
         }
     }
 }

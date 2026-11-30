@@ -19,24 +19,36 @@ use crate::files::Files;
 use crate::manifest::{ConfigDiagnostic, LoadError, LoadedConfig};
 
 /// Loads the config, or reports why it is invalid and gives the exit code to
-/// stop with.
-fn load(files: &Files, env: &Env) -> anyhow::Result<Result<LoadedConfig, ExitCode>> {
+/// stop with. With `json`, the report is JSON on stdout.
+fn load(files: &Files, env: &Env, json: bool) -> anyhow::Result<Result<LoadedConfig, ExitCode>> {
     let path = files.config()?;
     match crate::manifest::load_file(&path) {
         Ok(loaded) => Ok(Ok(loaded)),
-        Err(LoadError::Invalid(errors)) => Ok(Err(fail(env, errors.file(), errors.diagnostics()))),
+        Err(LoadError::Invalid(errors)) => {
+            Ok(Err(fail(env, json, errors.file(), errors.diagnostics())?))
+        }
         Err(error @ LoadError::Read { .. }) => Err(error.into()),
     }
 }
 
-/// Reports config problems on stderr and returns the failing exit code.
-fn fail(env: &Env, file: &str, diagnostics: &[ConfigDiagnostic]) -> ExitCode {
+/// Reports config problems and returns the failing exit code: for people on
+/// stderr, or with `json` as one JSON document on stdout.
+fn fail(
+    env: &Env,
+    json: bool,
+    file: &str,
+    diagnostics: &[ConfigDiagnostic],
+) -> anyhow::Result<ExitCode> {
+    if json {
+        print(&output::json::invalid(file, diagnostics))?;
+        return Ok(ExitCode::FAILURE);
+    }
     let color = io::stderr().is_terminal() && !env.no_color();
     let count = diagnostics.len();
     let noun = if count == 1 { "error" } else { "errors" };
     eprint!("{}", output::diagnostics::render(diagnostics, color));
     eprintln!("error: `{file}` has {count} {noun}");
-    ExitCode::FAILURE
+    Ok(ExitCode::FAILURE)
 }
 
 /// Writes to stdout, treating a closed pipe (`nap history | head`) as

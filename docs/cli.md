@@ -6,7 +6,7 @@ nap [--config PATH] <COMMAND>
 
 `--config` may be given before or after the command. It overrides `NAP_CONFIG` and the default location; see [Configuration](configuration.md).
 
-## `nap check`
+## `nap check [--json]`
 
 Validates the config and exits non-zero on any error. It checks:
 
@@ -18,7 +18,9 @@ Validates the config and exits non-zero on any error. It checks:
 
 It does not evaluate whether conditions currently hold.
 
-## `nap run <rule> [--dry-run]`
+With `--json`, the result is printed as JSON on stdout; see [JSON output](#json-output).
+
+## `nap run <rule> [--dry-run [--json]]`
 
 Runs one rule now, regardless of its trigger.
 
@@ -38,6 +40,8 @@ Reports what would happen and performs no side effects: no process is started, n
 - For a `for-each` rule, the search and measurements run for real and the items are listed in order with their size and age. Where `until` would stop the loop cannot be known without running the action.
 
 The mechanism is described in [Architecture](architecture.md#effects-and-senses).
+
+`--json` prints the dry run as JSON on stdout instead; see [JSON output](#json-output). It needs `--dry-run`: a real run passes its command's output through, which would mix with the JSON. Read a real run's result with `nap history --json`.
 
 ## `nap daemon [--log-file PATH]`
 
@@ -65,15 +69,94 @@ Manages the one launchd agent (macOS, label `nap.daemon`) or systemd user servic
 
 These values and the path of the `nap` executable are fixed at install time. `status` reports when the recorded `PATH` differs from the current one.
 
-## `nap history [<rule>]`
+## `nap history [<rule>] [--json]`
 
 Shows past runs, newest last: start time (local time zone), rule, reason, duration and result. For a `for-each` run it shows the number of items and how many failed. With `<rule>`, only that rule's runs are shown.
 
 Unreadable lines in the history file are skipped and reported. The record format is in [History](history.md).
 
+With `--json`, the runs are printed as JSON Lines: one record per line, exactly as the history file stores them, oldest first. No runs prints nothing.
+
 ## `nap schema`
 
 Prints the JSON Schema of the config, generated from the config types. See [Loading](configuration.md#loading).
+
+## JSON output
+
+`--json` is for programs, scripts and agents. The document goes to stdout, pretty-printed, and the exit status is the same as without it. A config that cannot be loaded is reported the same way by every command that takes `--json`, and errors that are not about the config (no such rule, unreadable file) stay on stderr as text.
+
+The shapes below are a compatibility contract, like the [history](history.md) format: keys may be added, but existing ones keep their meaning. Durations are whole milliseconds in keys ending `_ms`, sizes whole bytes in keys ending `_bytes`. Optional keys are left out rather than `null`.
+
+### Config check
+
+From `nap check --json`, and from `nap run --dry-run --json` when the config is invalid:
+
+```json
+{
+  "file": "nap.toml",
+  "valid": false,
+  "errors": [
+    {
+      "message": "rule `tidy`: program `cargo-sweeep` was not found on `PATH`",
+      "line": 5,
+      "column": 11,
+      "label": "resolves to `/home/me/bin/cargo-sweeep`",
+      "help": "the first element of `exec` must be an executable on `PATH`, or the path to one"
+    }
+  ]
+}
+```
+
+| Key      | Value                                                                                                   |
+| -------- | ------------------------------------------------------------------------------------------------------- |
+| `file`   | The config file, as given                                                                               |
+| `valid`  | Whether nothing is wrong                                                                                |
+| `rules`  | Number of rules; only when `valid`                                                                      |
+| `errors` | One per problem, in file order: `message`, and when known `line` and `column` (from 1), `label`, `help` |
+
+### Dry run
+
+From `nap run <rule> --dry-run --json`:
+
+```json
+{
+  "rule": "reclaim-rust-targets",
+  "actions": [{ "exec": { "argv": ["cargo", "clean"], "timeout_ms": 600000 } }],
+  "for_each": {
+    "found": 12,
+    "unmeasured": 3,
+    "items": [
+      {
+        "path": "/home/me/code/big",
+        "size_bytes": 9663676416,
+        "age_ms": 1814400000
+      }
+    ],
+    "until": {
+      "holds": false,
+      "checks": [
+        {
+          "text": "disk-free of `/home/me` is 22.5GiB, wanted above 50GiB",
+          "holds": false
+        }
+      ]
+    }
+  },
+  "when": {
+    "holds": true,
+    "checks": [{ "text": "power is ac, wanted ac", "holds": true }]
+  }
+}
+```
+
+| Key        | Value                                                                                                                                                    |
+| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `rule`     | Rule name                                                                                                                                                |
+| `actions`  | What would be done, keyed like the config: `{ "exec": { argv, cwd, env, timeout_ms } }` with `~` expanded, or `{ "notify": { title, body } }`            |
+| `for_each` | `for-each` rules only: `found`, `unmeasured`, the `items` in the order they would be visited, and `until`; or `{ "error" }` if the items cannot be found |
+| `when`     | Rules with `when` only: whether it holds right now (`nap run` ignores it; the scheduler would not)                                                       |
+
+A condition (`when`, `until`) is `{ "holds", "checks" }`, or `{ "error" }` when a fact cannot be read. Each check has `text`, which says what was tested and what was found, `holds`, and for a group (`any of`, `all of`, `not`) its `parts`. For a `for-each` rule the `exec` has no `cwd`: it runs in each item.
 
 ## Files
 

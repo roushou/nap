@@ -23,7 +23,6 @@ pub struct ConfigDiagnostic {
 
 /// A position in a config file. Lines and columns start at 1; columns count
 /// characters, not bytes.
-#[cfg(test)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Location {
     /// Line number, starting at 1.
@@ -68,9 +67,18 @@ impl ConfigDiagnostic {
     }
 
     /// What is wrong.
-    #[cfg(test)]
     pub fn message(&self) -> &str {
         &self.message
+    }
+
+    /// The text shown next to the underlined part of the file, if any.
+    pub fn label(&self) -> Option<&str> {
+        self.label.as_deref()
+    }
+
+    /// The advice shown after the error, if any.
+    pub fn help(&self) -> Option<&str> {
+        self.help.as_deref()
     }
 
     /// The name of the config file, as it was given to the loader.
@@ -84,7 +92,6 @@ impl ConfigDiagnostic {
     }
 
     /// The line and column the error points at, when there is one.
-    #[cfg(test)]
     pub fn location(&self) -> Option<Location> {
         let start = self.span.as_ref()?.start;
         let before = self.source.inner().get(..start)?;

@@ -16,8 +16,14 @@ use crate::manifest::Action;
 use crate::platform::{FsItems, Interrupt, SystemFacts, ToolNotifier, UnixProcessRunner};
 
 /// Runs one rule now, or shows what it would do.
-pub fn execute(files: &Files, env: &Env, name: &str, dry_run: bool) -> anyhow::Result<ExitCode> {
-    let loaded = match super::load(files, env)? {
+pub fn execute(
+    files: &Files,
+    env: &Env,
+    name: &str,
+    dry_run: bool,
+    json: bool,
+) -> anyhow::Result<ExitCode> {
+    let loaded = match super::load(files, env, json)? {
         Ok(loaded) => loaded,
         Err(code) => return Ok(code),
     };
@@ -60,14 +66,24 @@ pub fn execute(files: &Files, env: &Env, name: &str, dry_run: bool) -> anyhow::R
                 .until
                 .as_ref()
                 .map(|until| evaluate(until, home, &mut facts));
-            let report = output::dry_run_for_each(
-                rule,
-                for_each,
-                &command,
-                &selection,
-                until.as_ref(),
-                condition.as_ref(),
-            );
+            let report = if json {
+                output::json::dry_run_for_each(
+                    name,
+                    &command,
+                    &selection,
+                    until.as_ref(),
+                    condition.as_ref(),
+                )
+            } else {
+                output::dry_run_for_each(
+                    rule,
+                    for_each,
+                    &command,
+                    &selection,
+                    until.as_ref(),
+                    condition.as_ref(),
+                )
+            };
             super::print(&report)?;
             return Ok(ExitCode::SUCCESS);
         }
@@ -80,11 +96,12 @@ pub fn execute(files: &Files, env: &Env, name: &str, dry_run: bool) -> anyhow::R
             items: &mut FsItems,
         };
         run_rule(rule, context, &mut senses, &mut effects)?;
-        super::print(&output::dry_run(
-            name,
-            effects.planned(),
-            condition.as_ref(),
-        ))?;
+        let report = if json {
+            output::json::dry_run(name, effects.planned(), condition.as_ref())
+        } else {
+            output::dry_run(name, effects.planned(), condition.as_ref())
+        };
+        super::print(&report)?;
         return Ok(ExitCode::SUCCESS);
     }
 

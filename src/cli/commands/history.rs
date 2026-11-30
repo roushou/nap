@@ -9,7 +9,7 @@ use crate::engine::{HistoryStore, JsonlHistory, RunRecord};
 use crate::files::Files;
 
 /// Shows past runs, of every rule or of one.
-pub fn execute(files: &Files, rule: Option<&str>) -> anyhow::Result<ExitCode> {
+pub fn execute(files: &Files, rule: Option<&str>, json: bool) -> anyhow::Result<ExitCode> {
     let store = JsonlHistory::new(files.history()?);
     let history = store.read()?;
     if !history.malformed_lines.is_empty() {
@@ -35,7 +35,10 @@ pub fn execute(files: &Files, rule: Option<&str>) -> anyhow::Result<ExitCode> {
         .iter()
         .filter(|record| rule.is_none_or(|rule| record.rule.as_str() == rule))
         .collect();
-    if records.is_empty() {
+    if json {
+        // No runs is no lines: nothing for a program to skip.
+        super::print(&output::json::history(&records))?;
+    } else if records.is_empty() {
         match rule {
             Some(rule) => super::print(&format!("No runs of `{rule}` recorded yet.\n"))?,
             None => super::print("No runs recorded yet.\n")?,

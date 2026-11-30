@@ -7,6 +7,7 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
+use crate::cli::output;
 use crate::engine::Facts;
 use crate::env::Env;
 use crate::files::Files;
@@ -16,8 +17,8 @@ use crate::manifest::{
 use crate::platform::{SystemFacts, ToolNotifier};
 
 /// Loads the config and checks it against this machine.
-pub fn execute(files: &Files, env: &Env) -> anyhow::Result<ExitCode> {
-    let loaded = match super::load(files, env)? {
+pub fn execute(files: &Files, env: &Env, json: bool) -> anyhow::Result<ExitCode> {
+    let loaded = match super::load(files, env, json)? {
         Ok(loaded) => loaded,
         Err(code) => return Ok(code),
     };
@@ -30,10 +31,14 @@ pub fn execute(files: &Files, env: &Env) -> anyhow::Result<ExitCode> {
     };
     let problems = check_machine(&loaded, &machine, &mut SystemFacts::system());
     if !problems.is_empty() {
-        return Ok(super::fail(env, loaded.file(), &problems));
+        return super::fail(env, json, loaded.file(), &problems);
     }
 
     let count = loaded.config().rules.len();
+    if json {
+        super::print(&output::json::valid(loaded.file(), count))?;
+        return Ok(ExitCode::SUCCESS);
+    }
     let noun = if count == 1 { "rule" } else { "rules" };
     super::print(&format!("`{}` is valid: {count} {noun}\n", loaded.file()))?;
     Ok(ExitCode::SUCCESS)

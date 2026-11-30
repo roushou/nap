@@ -1356,3 +1356,171 @@ fn regex_escape(text: &str) -> String {
     }
     escaped
 }
+
+fn json(text: &str) -> serde_json::Value {
+    serde_json::from_str(text).unwrap_or_else(|error| panic!("not JSON ({error}):\n{text}"))
+}
+
+#[test]
+fn check_json_reports_a_valid_config() {
+    let sandbox = Sandbox::new();
+    let run = run(sandbox.nap_with_config().args(["check", "--json"]));
+    assert_eq!((run.code, run.stderr.as_str()), (Some(0), ""));
+    assert_eq!(
+        json(&run.stdout),
+        serde_json::json!({ "file": "nap.toml", "valid": true, "rules": 5, "errors": [] })
+    );
+}
+
+#[test]
+fn check_json_reports_each_problem_with_its_place() {
+    let sandbox = Sandbox::new();
+    let invalid = run(sandbox.nap().current_dir(fixtures().join("invalid")).args([
+        "check",
+        "--json",
+        "--config",
+        "unknown-action-key.toml",
+    ]));
+    assert_eq!((invalid.code, invalid.stderr.as_str()), (Some(1), ""));
+    insta::assert_snapshot!(invalid.stdout);
+
+    // Problems found on the machine come out the same way.
+    sandbox.write(
+        "nap.toml",
+        "[[rule]]\nname = \"r\"\ntrigger = \"manual\"\naction = { exec = [\"nope\"] }\n",
+    );
+    let missing = run(sandbox
+        .nap()
+        .args(["check", "--json", "--config", "nap.toml"]));
+    assert_eq!(missing.code, Some(1));
+    let report = json(&missing.stdout);
+    assert_eq!(report["valid"], false);
+    assert_eq!(
+        report["errors"][0]["message"],
+        "rule `r`: program `nope` was not found on `PATH`"
+    );
+    assert_eq!(
+        (&report["errors"][0]["line"], &report["errors"][0]["column"]),
+        (&4.into(), &20.into())
+    );
+}
+
+#[test]
+fn a_json_dry_run_shows_the_command_and_the_condition_and_does_nothing() {
+    let sandbox = Sandbox::new();
+    let dry = run(sandbox
+        .nap_with_config()
+        .args(["run", "tidy", "--dry-run", "--json"]));
+    assert_eq!((dry.code, dry.stderr.as_str()), (Some(0), ""));
+    let home = regex_escape(&sandbox.home.path().display().to_string());
+    insta::with_settings!({ filters => vec![(home.as_str(), "[HOME]")] }, {
+        insta::assert_snapshot!(dry.stdout);
+    });
+    assert!(
+        !sandbox.path(TOOL_RAN).exists(),
+        "the dry run ran the command"
+    );
+    assert!(
+        !sandbox.history_file().exists(),
+        "the dry run wrote to the history"
+    );
+
+    let notify = run(sandbox
+        .nap_with_config()
+        .args(["run", "hello", "--dry-run", "--json"]));
+    assert_eq!(
+        json(&notify.stdout),
+        serde_json::json!({
+            "rule": "hello",
+            "actions": [{ "notify": { "title": "hello", "body": "Welcome back" } }],
+        })
+    );
+    assert!(
+        !sandbox.path(NOTIFIED).exists(),
+        "the dry run showed a notification"
+    );
+
+    sandbox.write("nap.toml", &conditional_rules(r#""manual""#));
+    let never = run(sandbox.nap().args([
+        "--config",
+        "nap.toml",
+        "run",
+        "never",
+        "--dry-run",
+        "--json",
+    ]));
+    let when = &json(&never.stdout)["when"];
+    assert_eq!(when["holds"], false);
+    assert_eq!(when["checks"][0]["holds"], false);
+    assert!(
+        when["checks"][0]["text"]
+            .as_str()
+            .unwrap()
+            .starts_with("disk-free of `")
+    );
+}
+
+#[test]
+fn a_json_for_each_dry_run_lists_the_items_in_order() {
+    let sandbox = Sandbox::new();
+    projects(&sandbox);
+    sandbox.write("nap.toml", FOR_EACH);
+    let dry = run(sandbox.nap().args([
+        "--config",
+        "nap.toml",
+        "run",
+        "sweep",
+        "--dry-run",
+        "--json",
+    ]));
+    assert_eq!((dry.code, dry.stderr.as_str()), (Some(0), ""));
+    let home = regex_escape(&sandbox.home.path().display().to_string());
+    let filters = vec![
+        (home.as_str(), "[HOME]"),
+        (r#""age_ms": \d+"#, r#""age_ms": [AGE]"#),
+    ];
+    insta::with_settings!({ filters => filters }, {
+        insta::assert_snapshot!(dry.stdout);
+    });
+    assert!(visited(&sandbox).is_empty(), "the dry run ran the command");
+}
+
+#[test]
+fn json_needs_a_dry_run_and_config_errors_come_out_as_json() {
+    let sandbox = Sandbox::new();
+    let live = run(sandbox.nap_with_config().args(["run", "tidy", "--json"]));
+    assert_eq!(live.code, Some(2));
+    assert!(live.stderr.contains("--dry-run"), "got: {}", live.stderr);
+    assert!(!sandbox.path(TOOL_RAN).exists());
+
+    sandbox.write("nap.toml", "[[rule]]\nname = \"r\"\n");
+    let invalid =
+        run(sandbox
+            .nap()
+            .args(["--config", "nap.toml", "run", "r", "--dry-run", "--json"]));
+    assert_eq!((invalid.code, invalid.stderr.as_str()), (Some(1), ""));
+    assert_eq!(json(&invalid.stdout)["valid"], false);
+}
+
+#[test]
+fn history_json_prints_the_records_as_stored() {
+    let sandbox = Sandbox::new();
+    let empty = run(sandbox.nap().args(["history", "--json"]));
+    assert_eq!((empty.code, empty.stdout.as_str()), (Some(0), ""));
+
+    for rule in ["tidy", "fails"] {
+        run(sandbox.nap_with_config().args(["run", rule]));
+    }
+    let all = run(sandbox.nap().args(["history", "--json"]));
+    assert_eq!((all.code, all.stderr.as_str()), (Some(0), ""));
+    let stored = fs::read_to_string(sandbox.history_file()).unwrap();
+    assert_eq!(all.stdout, stored);
+
+    let fails = run(sandbox.nap().args(["history", "fails", "--json"]));
+    let lines: Vec<serde_json::Value> = fails.stdout.lines().map(json).collect();
+    assert_eq!(lines.len(), 1);
+    assert_eq!(
+        lines[0]["result"],
+        serde_json::json!({ "status": "failed", "exit_code": 1 })
+    );
+}

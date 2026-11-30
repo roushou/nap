@@ -1,7 +1,8 @@
 //! What Nap prints: dry runs, run summaries, the history table, and (in
-//! [`diagnostics`]) config errors.
+//! [`diagnostics`]) config errors; and (in [`json`]) the same for programs.
 
 pub mod diagnostics;
+pub mod json;
 
 use std::ffi::OsStr;
 use std::fmt::Write;
