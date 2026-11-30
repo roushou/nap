@@ -1,0 +1,5 @@
+# `within` has no default: the rule says how long a firing may wait.
+[[rule]]
+name = "clean"
+trigger = { every = "1d" }
+action = { exec = ["git", "clean", "-fdx"], cwd = "~/code/scratch", confirm = {} }

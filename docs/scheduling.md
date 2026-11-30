@@ -63,11 +63,11 @@ The loop never sleeps longer than a minute and compares wall-clock times when it
 
 ## Overlap
 
-A rule still running when it comes due again is skipped, not queued, and its next turn is counted from that moment. Different rules may run concurrently.
+A rule still running when it comes due again is skipped, not queued, and its next turn is counted from that moment. A rule waiting for [confirmation](execution.md#confirmation) counts as running. Different rules may run concurrently.
 
 ## Conditions
 
-A due rule's `when` is evaluated on its run thread before the action; see [Conditions](conditions.md#evaluation).
+A due rule's `when` is evaluated on its run thread before the action; see [Conditions](conditions.md#evaluation). A rule with `confirm` asks only once `when` holds.
 
 ## Config changes
 
@@ -75,7 +75,7 @@ The daemon watches the config file's directory and reloads the config when it ch
 
 ## Stopping
 
-`SIGTERM`, `SIGINT` and `SIGHUP` stop the daemon. Running commands are stopped as on a timeout (see [Execution](execution.md#stopping-a-command)) and recorded as `interrupted`; the daemon then exits 0.
+`SIGTERM`, `SIGINT` and `SIGHUP` stop the daemon. Running commands are stopped as on a timeout (see [Execution](execution.md#stopping-a-command)) and recorded as `interrupted`, as are rules waiting for confirmation, whose requests are removed; the daemon then exits 0.
 
 A lock file next to the history prevents a second daemon from running against the same history.
 

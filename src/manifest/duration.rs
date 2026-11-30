@@ -128,6 +128,12 @@ duration_type!(
     "A duration greater than zero: a whole number and a unit (`s`, `m`, `h`, `d` or `w`), optionally several in a row, like `1h 30m`."
 );
 
+duration_type!(
+    /// How long a request for confirmation waits for an answer.
+    Within,
+    "A duration greater than zero: a whole number and a unit (`s`, `m`, `h`, `d` or `w`), optionally several in a row, like `1h 30m`."
+);
+
 impl Interval {
     /// The underlying duration. Never zero.
     pub fn get(self) -> Duration {
@@ -136,6 +142,13 @@ impl Interval {
 }
 
 impl Timeout {
+    /// The underlying duration. Never zero.
+    pub fn get(self) -> Duration {
+        self.0
+    }
+}
+
+impl Within {
     /// The underlying duration. Never zero.
     pub fn get(self) -> Duration {
         self.0

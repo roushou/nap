@@ -7,13 +7,15 @@ use anyhow::{Context, bail};
 
 use crate::cli::output;
 use crate::engine::{
-    Clock, DryRun, JsonlHistory, Live, RunContext, RunError, RunReason, RunRecord, Senses,
-    SystemClock, evaluate, resolve_command, run_rule, select,
+    Clock, DryRun, JsonlHistory, Live, PendingStore, RunContext, RunError, RunReason, RunRecord,
+    Senses, SystemClock, evaluate, resolve_command, run_rule, select,
 };
 use crate::env::Env;
 use crate::files::Files;
 use crate::manifest::Action;
-use crate::platform::{FsItems, Interrupt, SystemFacts, ToolNotifier, UnixProcessRunner};
+use crate::platform::{
+    FsItems, Interrupt, PendingConfirmations, SystemFacts, ToolNotifier, UnixProcessRunner,
+};
 
 /// Runs one rule now, or shows what it would do.
 pub fn execute(
@@ -50,6 +52,10 @@ pub fn execute(
 
     let home = env.home();
     if dry_run {
+        let confirm = match &rule.action {
+            Action::Exec(exec) => exec.confirm.map(|confirm| confirm.within.get()),
+            Action::Notify(_) => None,
+        };
         // Reading facts and looking at the file system change nothing, so a
         // dry run uses the real ones.
         let mut facts = SystemFacts::system();
@@ -72,6 +78,7 @@ pub fn execute(
                     &command,
                     &selection,
                     until.as_ref(),
+                    confirm,
                     condition.as_ref(),
                 )
             } else {
@@ -81,6 +88,7 @@ pub fn execute(
                     &command,
                     &selection,
                     until.as_ref(),
+                    confirm,
                     condition.as_ref(),
                 )
             };
@@ -97,9 +105,9 @@ pub fn execute(
         };
         run_rule(rule, context, &mut senses, &mut effects)?;
         let report = if json {
-            output::json::dry_run(name, effects.planned(), condition.as_ref())
+            output::json::dry_run(name, effects.planned(), confirm, condition.as_ref())
         } else {
-            output::dry_run(name, effects.planned(), condition.as_ref())
+            output::dry_run(name, effects.planned(), confirm, condition.as_ref())
         };
         super::print(&report)?;
         return Ok(ExitCode::SUCCESS);
@@ -107,9 +115,11 @@ pub fn execute(
 
     let interrupt = Interrupt::on_signals().context("cannot listen for signals")?;
     let mut effects = Live {
-        processes: UnixProcessRunner::new(interrupt),
+        processes: UnixProcessRunner::new(interrupt.clone()),
         notifier: ToolNotifier::system(),
         history: JsonlHistory::new(files.history()?),
+        // `nap run` is a person asking, so it never asks for confirmation.
+        confirmations: PendingConfirmations::new(PendingStore::new(files.pending()?), interrupt),
     };
     let mut senses = Senses {
         facts: &mut SystemFacts::system(),

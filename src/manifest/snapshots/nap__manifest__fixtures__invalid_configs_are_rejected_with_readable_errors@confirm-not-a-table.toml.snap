@@ -1,0 +1,13 @@
+---
+source: src/manifest/fixtures.rs
+expression: render(&errors)
+input_file: tests/fixtures/invalid/confirm-not-a-table.toml
+---
+  × rule `clean`: expected a table like `{ within = "2h" }`, found string "2h"
+   ╭─[confirm-not-a-table.toml:5:79]
+ 4 │ trigger = { every = "1d" }
+ 5 │ action = { exec = ["git", "clean", "-fdx"], cwd = "~/code/scratch", confirm = "2h" }
+   ·                                                                               ────
+   ╰────
+
+`confirm-not-a-table.toml` has 1 error

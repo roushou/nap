@@ -55,6 +55,9 @@ impl Cli {
             Command::Next { rule, json } => {
                 commands::next::execute(&files, env, rule.as_deref(), json)
             }
+            Command::Pending { json } => commands::pending::execute(&files, json),
+            Command::Confirm { rule } => commands::confirm::execute(&files, &rule),
+            Command::Skip { rule } => commands::skip::execute(&files, &rule),
             Command::Schema => commands::schema::execute(),
         };
         result.unwrap_or_else(|error| {
@@ -125,6 +128,25 @@ enum Command {
         /// Print the result as JSON on standard output.
         #[arg(long)]
         json: bool,
+    },
+    /// Show the rules waiting for an answer before they run.
+    ///
+    /// A rule whose action has `confirm` asks each time the scheduler starts
+    /// it, and runs only after `nap confirm`.
+    Pending {
+        /// Print the requests as JSON on standard output.
+        #[arg(long)]
+        json: bool,
+    },
+    /// Let a rule that is waiting for an answer run.
+    Confirm {
+        /// Name of the waiting rule.
+        rule: String,
+    },
+    /// Stop a rule that is waiting for an answer from running this time.
+    Skip {
+        /// Name of the waiting rule.
+        rule: String,
     },
     /// Print the JSON Schema of the config, for editor support.
     Schema,

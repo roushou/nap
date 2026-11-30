@@ -1,0 +1,13 @@
+---
+source: src/manifest/fixtures.rs
+expression: render(&errors)
+input_file: tests/fixtures/invalid/confirm-without-within.toml
+---
+  × rule `clean`: missing key `within`
+   ╭─[confirm-without-within.toml:5:79]
+ 4 │ trigger = { every = "1d" }
+ 5 │ action = { exec = ["git", "clean", "-fdx"], cwd = "~/code/scratch", confirm = {} }
+   ·                                                                               ──
+   ╰────
+
+`confirm-without-within.toml` has 1 error

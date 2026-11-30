@@ -1594,3 +1594,178 @@ fn next_says_when_each_rule_is_due_from_its_last_run() {
         unknown.stderr
     );
 }
+
+#[test]
+fn a_confirmed_rule_runs_only_after_nap_confirm() {
+    let sandbox = Sandbox::new();
+    let config = [
+        rule(
+            "yes",
+            r#""login""#,
+            r#"{ exec = ["tool", "yes"], confirm = { within = "5m" } }"#,
+        ),
+        rule(
+            "no",
+            r#""login""#,
+            r#"{ exec = ["tool", "no"], confirm = { within = "5m" } }"#,
+        ),
+        rule(
+            "late",
+            r#""login""#,
+            r#"{ exec = ["tool", "late"], confirm = { within = "1s" } }"#,
+        ),
+    ];
+    sandbox.write("nap.toml", &config.concat());
+    let pending = sandbox.path(".local/state/nap/pending");
+
+    // A request left by an earlier daemon is cleared, not answered.
+    sandbox.write(".local/state/nap/pending/stale.json", "{}");
+    let daemon = Daemon::start(sandbox.nap().args(["--config", "nap.toml", "daemon"]));
+    // Each request is posted, then announced.
+    eventually("the requests for confirmation and a notification", || {
+        pending.join("yes.json").exists()
+            && pending.join("no.json").exists()
+            && sandbox.path(NOTIFIED).exists()
+    });
+    assert!(!pending.join("stale.json").exists());
+    assert!(
+        !sandbox.path(TOOL_RAN).exists(),
+        "ran before anyone said yes"
+    );
+
+    let listed = run(sandbox.nap().args(["pending", "--json"]));
+    assert_eq!(listed.code, Some(0), "stderr: {}", listed.stderr);
+    let listed = json(&listed.stdout);
+    let rules: Vec<&str> = listed["requests"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|request| request["rule"].as_str().unwrap())
+        .filter(|rule| *rule != "late")
+        .collect();
+    assert_eq!(rules.len(), 2, "{listed:#}");
+    assert!(
+        rules.contains(&"yes") && rules.contains(&"no"),
+        "{listed:#}"
+    );
+    let yes = listed["requests"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|request| request["rule"] == "yes")
+        .unwrap();
+    assert_eq!(yes["command"]["argv"], serde_json::json!(["tool", "yes"]));
+    assert!(yes.get("answer").is_none());
+
+    let text = run(sandbox.nap().arg("pending"));
+    assert!(
+        text.stdout.contains("rule `yes` asks to run, until ")
+            && text
+                .stdout
+                .contains("answer with `nap confirm yes` or `nap skip yes`"),
+        "{}",
+        text.stdout
+    );
+
+    let confirmed = run(sandbox.nap().args(["confirm", "yes"]));
+    assert_eq!(confirmed.code, Some(0), "stderr: {}", confirmed.stderr);
+    assert_eq!(confirmed.stdout, "rule `yes` confirmed: it runs now\n");
+    let skipped = run(sandbox.nap().args(["skip", "no"]));
+    assert_eq!(skipped.code, Some(0), "stderr: {}", skipped.stderr);
+    assert_eq!(
+        skipped.stdout,
+        "rule `no` skipped: it does not run this time\n"
+    );
+
+    eventually("all three firings to be recorded", || {
+        sandbox.history_lines().len() == 3
+    });
+    let stopped = daemon.stop();
+    assert_eq!(stopped.code, Some(0), "stderr: {}", stopped.stderr);
+
+    let history = sandbox.history_lines();
+    let result = |rule: &str| {
+        history
+            .iter()
+            .find(|record| record["rule"] == rule)
+            .map(|record| record["result"]["status"].clone())
+    };
+    assert_eq!(result("yes"), Some("success".into()));
+    assert_eq!(result("no"), Some("declined".into()));
+    assert_eq!(result("late"), Some("unanswered".into()));
+    assert_eq!(fs::read_to_string(sandbox.path(TOOL_RAN)).unwrap(), "yes\n");
+    for expected in [
+        "rule `no` was not run: the answer was no",
+        "rule `late` was not run: nobody answered within ",
+    ] {
+        assert!(
+            stopped.stderr.contains(expected),
+            "no {expected:?} in the log:\n{}",
+            stopped.stderr
+        );
+    }
+    assert_eq!(fs::read_dir(&pending).unwrap().count(), 0);
+
+    let again = run(sandbox.nap().args(["confirm", "yes"]));
+    assert_eq!(again.code, Some(1));
+    assert_eq!(
+        again.stderr,
+        "error: rule `yes` is not waiting for an answer; `nap pending` shows those that are\n"
+    );
+    let nothing = run(sandbox.nap().arg("pending"));
+    assert_eq!(nothing.stdout, "Nothing is waiting for an answer.\n");
+}
+
+#[test]
+fn nap_run_does_not_ask_and_a_dry_run_says_the_scheduler_would() {
+    let sandbox = Sandbox::new();
+    sandbox.write(
+        "nap.toml",
+        &rule(
+            "careful",
+            r#""manual""#,
+            r#"{ exec = ["tool", "careful"], confirm = { within = "2h" } }"#,
+        ),
+    );
+
+    let dry = run(sandbox.nap().args([
+        "--config",
+        "nap.toml",
+        "run",
+        "careful",
+        "--dry-run",
+        "--json",
+    ]));
+    assert_eq!(dry.code, Some(0), "stderr: {}", dry.stderr);
+    assert_eq!(
+        json(&dry.stdout)["confirm"],
+        serde_json::json!({ "within_ms": 7_200_000 })
+    );
+    let dry = run(sandbox
+        .nap()
+        .args(["--config", "nap.toml", "run", "careful", "--dry-run"]));
+    assert!(
+        dry.stdout.contains(
+            "the scheduler would ask first, and wait up to 2h for `nap confirm careful`; `nap run` does not ask"
+        ),
+        "{}",
+        dry.stdout
+    );
+
+    let ran = run(sandbox
+        .nap()
+        .args(["--config", "nap.toml", "run", "careful"]));
+    assert_eq!(ran.code, Some(0), "stderr: {}", ran.stderr);
+    assert_eq!(
+        fs::read_to_string(sandbox.path(TOOL_RAN)).unwrap(),
+        "careful\n"
+    );
+    assert!(!sandbox.path(NOTIFIED).exists());
+
+    let unknown = run(sandbox.nap().args(["skip", "../etc"]));
+    assert_eq!(unknown.code, Some(1));
+    assert_eq!(
+        unknown.stderr,
+        "error: rule `../etc` is not waiting for an answer: no rule can have that name\n"
+    );
+}

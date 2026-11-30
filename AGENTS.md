@@ -42,13 +42,14 @@ These are settled. Do not revisit, work around, or "improve" them without explic
 
 Anything that changes the config's shape, adds a kind of trigger, action, fact or item source, or changes what a run may do is a design question: stop and propose it in `docs/design/<topic>.md` for the user to review, with at least two alternatives and their trade-offs. Once a proposal is accepted and implemented, fold the result into the reference docs (the topic pages under `docs/`, indexed in `README.md`, and the rationale in `docs/architecture.md`) and delete the proposal.
 
-Known gaps that would need such a proposal: an `idle` fact that works on Linux, the `confirm` wrapper for destructive actions, a `limit` on items per run, items that are files, and "wait until the condition holds" as an alternative to skipping.
+Known gaps that would need such a proposal: an `idle` fact that works on Linux, a `limit` on items per run, items that are files, and "wait until the condition holds" as an alternative to skipping.
 
 Settled designs, with their rationale in `docs/architecture.md`:
 
 - **Conditions** are a table of facts. See "Conditions" below. One enum variant per check (`DiskFreeBelow`, `DiskFreeAbove`, …) is rejected.
 - **Per-item iteration** is `for-each`, with the action run in each item. See "Iteration" below.
 - **Scheduling** is a resident Nap process. See "Scheduling" below.
+- **Confirmation** is a pending request answered with `nap confirm` or `nap skip`. See "Execution" below.
 
 ## Reference
 
@@ -73,7 +74,7 @@ The sections below hold only the rules for changing each area.
 - Richer trigger forms (weekdays for `at`, a configurable debounce for `watch`) are not designed yet; add them without breaking the existing shapes.
 - Nap never wakes the machine to run a rule. Do not promise it.
 - `cwd`, `timeout` and `env` belong to `exec`; `title` belongs to `notify`. An option beside the wrong action is a load error.
-- A `confirm` wrapper for destructive actions is a known gap.
+- `confirm` belongs to `exec`, and `within` has no default.
 
 ## Execution
 
@@ -82,6 +83,7 @@ The sections below hold only the rules for changing each area.
 - **A dry run records nothing.** Writing history is a side effect.
 - **A failed action is still a run.** Its failure is the record's result, not an `Err`.
 - **Commands are never captured or shelled.** Output is inherited; text for notifications is passed as separate argv elements, never spliced into a script or an option.
+- **`confirm` asks only when the scheduler fires a rule**, after `when` holds; `nap run` never asks. No answer means nothing runs. A `for-each` yes covers only the items shown. The request file is the only state the daemon and `nap confirm` share, and anything that can run `nap` can answer it: it guards against unattended mistakes, not against agents. A dialog was considered and may later be added as another way to write the same answer.
 - **History format is a compatibility contract.** It is snapshot-tested; changing a line's shape is a break. Moving storage off JSONL is a new decision.
 
 ## Conditions

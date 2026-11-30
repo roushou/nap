@@ -1,6 +1,6 @@
 ---
 source: src/cli/output/mod.rs
-expression: "dry_run(\"tidy\", &[Planned::Exec(command())])"
+expression: "dry_run(\"tidy\", &[Planned::Exec(command())], Some(Duration::from_secs(7200)),\nNone)"
 ---
 rule `tidy` would run:
   cargo sweep --time 14 -r '/home/nap/my code' 'it'\''s' ''
@@ -8,4 +8,5 @@ rule `tidy` would run:
   with GREETING='hi there'
   with NO_COLOR=1
   for at most 30m
+the scheduler would ask first, and wait up to 2h for `nap confirm tidy`; `nap run` does not ask
 dry run: nothing was run and nothing was recorded

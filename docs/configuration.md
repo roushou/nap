@@ -69,7 +69,7 @@ Exact semantics, including sleep, overlap and missed times, are in [Scheduling](
 
 ## Actions
 
-The key that names the action holds its main value; the action's options sit beside it in the same table. Options belong to one action: `title` beside `exec`, or `timeout` beside `notify`, is a load error.
+The key that names the action holds its main value; the action's options sit beside it in the same table. Options belong to one action: `title` beside `exec`, or `timeout` or `confirm` beside `notify`, is a load error.
 
 ### `exec`
 
@@ -81,6 +81,7 @@ action = {
   cwd = "~/code",
   timeout = "30m",
   env = { NO_COLOR = "1" },
+  confirm = { within = "2h" },
 }
 ```
 
@@ -90,10 +91,13 @@ action = {
 | `cwd`     | no       | Working directory. A [path](values.md#paths).                                   |
 | `timeout` | no       | A [duration](values.md#durations). Without one the command runs until it exits. |
 | `env`     | no       | Table of extra environment variables. Keys follow [Names](values.md#names).     |
+| `confirm` | no       | `{ within = <duration> }`: ask before each scheduled run. See below.            |
 
 `exec` is an argv array and is never passed to a shell: no quoting, globbing or variable expansion. A string such as `exec = "cargo clean"` is rejected. Shell features require invoking the shell explicitly: `exec = ["sh", "-c", "…"]`. The only transformation applied is [tilde expansion](values.md#tilde-expansion).
 
 `exec[0]` is resolved on `PATH`; for the scheduler's `PATH`, see [Scheduling](scheduling.md#environment). Process handling is specified in [Execution](execution.md).
+
+`confirm` makes the scheduler ask a person before running the command, each time the rule fires; `within` ([duration](values.md#durations), required) is how long it waits for an answer. Nothing runs without a yes. `nap run` does not ask. See [Confirmation](execution.md#confirmation).
 
 ### `notify`
 

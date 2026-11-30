@@ -1,0 +1,5 @@
+# `confirm` is a table, so that options can be added later.
+[[rule]]
+name = "clean"
+trigger = { every = "1d" }
+action = { exec = ["git", "clean", "-fdx"], cwd = "~/code/scratch", confirm = "2h" }

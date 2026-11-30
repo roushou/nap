@@ -10,6 +10,7 @@
 //! | history     | `<state home>/nap/history.jsonl`                                |
 //! | daemon lock | `<state home>/nap/daemon.lock`                                  |
 //! | daemon log  | `<state home>/nap/daemon.log`                                   |
+//! | requests    | `<state home>/nap/pending/<rule>.json`                          |
 
 use std::path::{Path, PathBuf};
 
@@ -75,6 +76,11 @@ impl<'a> Files<'a> {
         self.state_file("daemon.log", "the daemon log")
     }
 
+    /// The directory of requests for confirmation, one file per rule.
+    pub fn pending(&self) -> Result<PathBuf, FilesError> {
+        self.state_file("pending", "the requests for confirmation")
+    }
+
     fn state_file(&self, name: &str, what: &'static str) -> Result<PathBuf, FilesError> {
         let state_home = self.env.state_home().ok_or(FilesError::State(what))?;
         Ok(state_home.join("nap").join(name))
@@ -131,6 +137,7 @@ mod tests {
             files.daemon_log(),
             Ok(PathBuf::from("/state/nap/daemon.log"))
         );
+        assert_eq!(files.pending(), Ok(PathBuf::from("/state/nap/pending")));
 
         let env = home();
         assert_eq!(

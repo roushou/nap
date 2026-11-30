@@ -5,6 +5,7 @@ use std::ffi::OsString;
 use std::path::PathBuf;
 use std::time::Duration;
 
+use super::confirm::{Answer, Confirmations, PendingError, Request};
 use super::history::{HistoryError, HistoryStore, RunRecord};
 
 /// Everything Nap can do to the outside world.
@@ -21,6 +22,10 @@ pub trait Effects {
 
     /// Adds a finished run to the history.
     fn record(&mut self, record: &RunRecord) -> Result<(), EffectError>;
+
+    /// Asks a person whether to go ahead, tells them so, and waits for the
+    /// answer.
+    fn confirm(&mut self, request: &Request) -> Result<Answer, EffectError>;
 }
 
 /// A command ready to run: everything from an `exec` action with `~` already
@@ -119,6 +124,9 @@ pub enum EffectError {
     /// The run could not be written to the history.
     #[error(transparent)]
     History(#[from] HistoryError),
+    /// A request for confirmation could not be written or read.
+    #[error(transparent)]
+    Pending(#[from] PendingError),
 }
 
 impl EffectError {
@@ -155,16 +163,24 @@ impl<T: Notifier + ?Sized> Notifier for Box<T> {
 
 /// The effects that really happen.
 #[derive(Debug)]
-pub struct Live<P, N, H> {
+pub struct Live<P, N, H, C> {
     /// Starts processes.
     pub processes: P,
     /// Shows notifications.
     pub notifier: N,
     /// Stores the run history.
     pub history: H,
+    /// Asks for confirmation.
+    pub confirmations: C,
 }
 
-impl<P: ProcessRunner, N: Notifier, H: HistoryStore> Effects for Live<P, N, H> {
+impl<P, N, H, C> Effects for Live<P, N, H, C>
+where
+    P: ProcessRunner,
+    N: Notifier,
+    H: HistoryStore,
+    C: Confirmations,
+{
     fn exec(&mut self, command: &CommandSpec) -> Result<ExecOutcome, EffectError> {
         self.processes.run(command)
     }
@@ -176,6 +192,18 @@ impl<P: ProcessRunner, N: Notifier, H: HistoryStore> Effects for Live<P, N, H> {
 
     fn record(&mut self, record: &RunRecord) -> Result<(), EffectError> {
         Ok(self.history.append(record)?)
+    }
+
+    fn confirm(&mut self, request: &Request) -> Result<Answer, EffectError> {
+        // Posted before it is announced, so that it can be answered as soon
+        // as the person reads about it.
+        self.confirmations.post(request)?;
+        if let Err(error) = self.notifier.notify(&request.notification()) {
+            // A request nobody hears of would only ever expire.
+            self.confirmations.withdraw(request);
+            return Err(error);
+        }
+        Ok(self.confirmations.wait(request)?)
     }
 }
 
@@ -224,5 +252,10 @@ impl Effects for DryRun {
     fn record(&mut self, _record: &RunRecord) -> Result<(), EffectError> {
         // Writing the history is a side effect too.
         Ok(())
+    }
+
+    fn confirm(&mut self, _request: &Request) -> Result<Answer, EffectError> {
+        // Asking is a side effect too. A dry run plans what a yes would do.
+        Ok(Answer::Yes)
     }
 }

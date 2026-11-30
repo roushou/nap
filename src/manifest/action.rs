@@ -9,7 +9,7 @@ use serde::{Deserialize, Deserializer, Serialize};
 
 use super::argv::Argv;
 use super::de::keyword;
-use super::duration::Timeout;
+use super::duration::{Timeout, Within};
 use super::name::EnvName;
 use super::path::ConfigPath;
 
@@ -53,6 +53,20 @@ pub struct ExecAction {
     /// environment.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub env: BTreeMap<EnvName, String>,
+    /// Ask a person before running, each time the scheduler starts the rule.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(with = "Confirm")]
+    pub confirm: Option<Confirm>,
+}
+
+/// Ask before running: the scheduler posts a request, answered with
+/// `nap confirm <rule>` or `nap skip <rule>`. Nothing runs without a yes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields, expecting = "a table like `{ within = \"2h\" }`")]
+pub struct Confirm {
+    /// How long to wait for an answer. With none by then, the firing is
+    /// skipped.
+    pub within: Within,
 }
 
 /// Show a desktop notification.
@@ -74,6 +88,7 @@ enum ActionKey {
     Cwd,
     Timeout,
     Env,
+    Confirm,
     Title,
 }
 
@@ -84,6 +99,7 @@ impl ActionKey {
         ("cwd", ActionKey::Cwd),
         ("timeout", ActionKey::Timeout),
         ("env", ActionKey::Env),
+        ("confirm", ActionKey::Confirm),
         ("title", ActionKey::Title),
     ];
 }
@@ -111,6 +127,7 @@ impl<'de> Deserialize<'de> for Action {
                 let mut cwd: Option<ConfigPath> = None;
                 let mut timeout: Option<Timeout> = None;
                 let mut env: Option<BTreeMap<EnvName, String>> = None;
+                let mut confirm: Option<Confirm> = None;
                 let mut title: Option<String> = None;
 
                 // TOML rejects duplicate keys, so each arm runs at most once.
@@ -121,6 +138,7 @@ impl<'de> Deserialize<'de> for Action {
                         ActionKey::Cwd => cwd = Some(map.next_value()?),
                         ActionKey::Timeout => timeout = Some(map.next_value()?),
                         ActionKey::Env => env = Some(map.next_value()?),
+                        ActionKey::Confirm => confirm = Some(map.next_value()?),
                         ActionKey::Title => title = Some(map.next_value()?),
                     }
                 }
@@ -147,6 +165,7 @@ impl<'de> Deserialize<'de> for Action {
                             cwd,
                             timeout,
                             env: env.unwrap_or_default(),
+                            confirm,
                         }))
                     }
                     (None, Some(notify)) => {
@@ -158,6 +177,9 @@ impl<'de> Deserialize<'de> for Action {
                         }
                         if env.is_some() {
                             return Err(misplaced("env", "exec", "notify"));
+                        }
+                        if confirm.is_some() {
+                            return Err(misplaced("confirm", "exec", "notify"));
                         }
                         Ok(Action::Notify(NotifyAction { notify, title }))
                     }
@@ -182,8 +204,8 @@ mod tests {
         };
         assert_eq!(exec.exec.program(), "cargo");
         assert_eq!(
-            (&exec.cwd, &exec.timeout, exec.env.len()),
-            (&None, &None, 0)
+            (&exec.cwd, &exec.timeout, exec.env.len(), exec.confirm),
+            (&None, &None, 0, None)
         );
         round_trip(&bare);
 
@@ -193,6 +215,7 @@ mod tests {
                 cwd = "~/code",
                 timeout = "30m",
                 env = { CARGO_TERM_COLOR = "never", RUST_LOG = "" },
+                confirm = { within = "2h" },
             }"#,
         );
         let Action::Exec(exec) = &full else {
@@ -206,6 +229,10 @@ mod tests {
             .map(|(name, value)| (name.as_str(), value.as_str()))
             .collect();
         assert_eq!(env, [("CARGO_TERM_COLOR", "never"), ("RUST_LOG", "")]);
+        assert_eq!(
+            exec.confirm.map(|confirm| confirm.within.get().as_secs()),
+            Some(7200)
+        );
         round_trip(&full);
     }
 
@@ -236,11 +263,11 @@ mod tests {
     fn rejects_unknown_keys() {
         assert_eq!(
             reject::<Action>(r#"{ exec = ["true"], timeot = "5m" }"#),
-            "unknown action key `timeot`, expected one of `exec`, `notify`, `cwd`, `timeout`, `env`, `title`"
+            "unknown action key `timeot`, expected one of `exec`, `notify`, `cwd`, `timeout`, `env`, `confirm`, `title`"
         );
         assert_eq!(
             reject::<Action>(r#"{ shell = "cargo clean" }"#),
-            "unknown action key `shell`, expected one of `exec`, `notify`, `cwd`, `timeout`, `env`, `title`"
+            "unknown action key `shell`, expected one of `exec`, `notify`, `cwd`, `timeout`, `env`, `confirm`, `title`"
         );
     }
 
@@ -278,6 +305,10 @@ mod tests {
             reject::<Action>(r#"{ notify = "hi", env = {} }"#),
             "`env` only applies to `exec` actions, but this action is `notify`"
         );
+        assert_eq!(
+            reject::<Action>(r#"{ notify = "hi", confirm = { within = "1h" } }"#),
+            "`confirm` only applies to `exec` actions, but this action is `notify`"
+        );
     }
 
     #[test]
@@ -297,6 +328,18 @@ mod tests {
         assert_eq!(
             reject::<Action>(r#"{ exec = ["true"], env = { "MY-VAR" = "1" } }"#),
             "expected an environment variable name made of letters, digits and `_`, not starting with a digit, found `MY-VAR`"
+        );
+        assert_eq!(
+            reject::<Action>(r#"{ exec = ["true"], confirm = {} }"#),
+            "missing field `within`"
+        );
+        assert_eq!(
+            reject::<Action>(r#"{ exec = ["true"], confirm = { within = "1h", after = "5m" } }"#),
+            "unknown field `after`, expected `within`"
+        );
+        assert_eq!(
+            reject::<Action>(r#"{ exec = ["true"], confirm = "2h" }"#),
+            "invalid type: string \"2h\", expected a table like `{ within = \"2h\" }`"
         );
         assert_eq!(
             reject::<Action>(r#"{ exec = ["true"], env = { DEBUG = 1 } }"#),

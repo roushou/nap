@@ -1,0 +1,24 @@
+---
+source: src/engine/confirm.rs
+expression: "serde_json::to_string_pretty(&request(\"clean\")).unwrap()"
+---
+{
+  "rule": "clean",
+  "asked_at": "2026-11-28T12:00:00Z",
+  "deadline": "2026-11-28T14:00:00Z",
+  "command": {
+    "argv": [
+      "git",
+      "clean",
+      "-fdx"
+    ],
+    "timeout_ms": 600000
+  },
+  "items": [
+    {
+      "path": "/home/nap/code/old",
+      "size_bytes": 1073741824,
+      "age_ms": 7776000000
+    }
+  ]
+}

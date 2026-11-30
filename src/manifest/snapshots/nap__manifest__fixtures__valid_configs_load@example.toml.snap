@@ -35,6 +35,7 @@ Config {
                         ),
                     ),
                     env: {},
+                    confirm: None,
                 },
             ),
         },

@@ -91,6 +91,7 @@ filter by `where`, order by `first`
 - An item that disappears before it is reached is skipped.
 - A run that selects no items, or whose `until` already holds, is still recorded.
 - The run produces one history record listing each item's path, result and duration; see [History](history.md).
+- With `confirm`, the scheduler asks once about the list before the loop, and the loop runs only in items that were shown; see [Confirmation](execution.md#confirmation).
 
 ## CLI behaviour
 

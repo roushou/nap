@@ -1,0 +1,13 @@
+---
+source: src/manifest/fixtures.rs
+expression: render(&errors)
+input_file: tests/fixtures/invalid/confirm-with-notify.toml
+---
+  × rule `remind`: `confirm` only applies to `exec` actions, but this action is `notify`
+   ╭─[confirm-with-notify.toml:5:10]
+ 4 │ trigger = { every = "1d" }
+ 5 │ action = { notify = "Time to tidy up", confirm = { within = "1h" } }
+   ·          ───────────────────────────────────────────────────────────
+   ╰────
+
+`confirm-with-notify.toml` has 1 error

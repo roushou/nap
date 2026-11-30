@@ -2,7 +2,7 @@
 source: tests/cli.rs
 expression: run.stderr
 ---
-  × rule `typo`: unknown action key `timeot`, expected one of `exec`, `notify`, `cwd`, `timeout`, `env`, `title`
+  × rule `typo`: unknown action key `timeot`, expected one of `exec`, `notify`, `cwd`, `timeout`, `env`, `confirm`, `title`
    ╭─[unknown-action-key.toml:6:3]
  5 │   exec = ["cargo", "clean"],
  6 │   timeot = "30m",

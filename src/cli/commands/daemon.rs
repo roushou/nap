@@ -24,14 +24,15 @@ use jiff::{Timestamp, Zoned};
 
 use crate::cli::output;
 use crate::engine::{
-    Attempt, Clock, HistoryStore, JsonlHistory, Live, Planner, RunContext, RunError, RunReason,
-    Senses, SystemClock, run_triggered,
+    Attempt, Clock, HistoryStore, JsonlHistory, Live, PendingStore, Planner, RunContext, RunError,
+    RunReason, Senses, SystemClock, run_triggered,
 };
 use crate::env::Env;
 use crate::files::Files;
 use crate::manifest::{LoadError, Rule, RuleName, Trigger};
 use crate::platform::{
-    FsItems, FsWatcher, InstanceLock, Interrupt, SystemFacts, ToolNotifier, UnixProcessRunner,
+    FsItems, FsWatcher, InstanceLock, Interrupt, PendingConfirmations, SystemFacts, ToolNotifier,
+    UnixProcessRunner,
 };
 
 /// The longest the loop sleeps before looking at the clock, the config and
@@ -63,6 +64,7 @@ pub fn execute(files: &Files, env: &Env, log_file: Option<PathBuf>) -> anyhow::R
     let config_path = files.config()?;
     let history_path = files.history()?;
     let lock_path = files.daemon_lock()?;
+    let pending = PendingStore::new(files.pending()?);
 
     let log = match &log_file {
         Some(path) => {
@@ -109,6 +111,14 @@ pub fn execute(files: &Files, env: &Env, log_file: Option<PathBuf>) -> anyhow::R
         "nap daemon started (pid {})",
         std::process::id()
     ));
+    // Requests left by a daemon that is gone can no longer be answered.
+    match pending.clear() {
+        Ok(0) => {}
+        Ok(count) => log.line(format_args!(
+            "removed {count} request(s) for confirmation left by an earlier daemon"
+        )),
+        Err(error) => log.line(format_args!("{error}")),
+    }
     let mut scheduler = Scheduler {
         home: env.home().map(Path::to_path_buf),
         config_path,
@@ -119,6 +129,7 @@ pub fn execute(files: &Files, env: &Env, log_file: Option<PathBuf>) -> anyhow::R
         watcher,
         history: JsonlHistory::new(history_path),
         history_stamp: None,
+        pending,
         planner: Planner::new(),
         interrupt,
         sender,
@@ -139,6 +150,7 @@ struct Scheduler {
     watcher: Option<FsWatcher>,
     history: JsonlHistory,
     history_stamp: Option<Stamp>,
+    pending: PendingStore,
     planner: Planner,
     interrupt: Interrupt,
     sender: mpsc::Sender<Event>,
@@ -229,6 +241,7 @@ impl Scheduler {
             processes: runner,
             notifier: ToolNotifier::system(),
             history: self.history.clone(),
+            confirmations: PendingConfirmations::new(self.pending.clone(), self.interrupt.clone()),
         };
         let home = self.home.clone();
         let done = Done {

@@ -1,10 +1,13 @@
 ---
 source: src/cli/output/json.rs
-expression: "dry_run(\"reclaim-rust-targets\", &[], Some(&evaluation))"
+expression: "dry_run(\"reclaim-rust-targets\", &[], Some(Duration::from_secs(7200)),\nSome(&evaluation))"
 ---
 {
   "rule": "reclaim-rust-targets",
   "actions": [],
+  "confirm": {
+    "within_ms": 7200000
+  },
   "when": {
     "holds": false,
     "checks": [

@@ -57,7 +57,7 @@ The JSON Schema is generated from the same types with `schemars`, so schema and 
 
 | Interface | Purpose                           | Members                                               | Dry run                       |
 | --------- | --------------------------------- | ----------------------------------------------------- | ----------------------------- |
-| `Effects` | Everything that changes the world | `exec`, `notify`, `record`                            | `DryRun`: notes requests only |
+| `Effects` | Everything that changes the world | `exec`, `notify`, `record`, `confirm`                 | `DryRun`: notes requests only |
 | `Senses`  | Everything that only observes     | `Facts` (machine facts), `Items` (search and measure) | Real implementations          |
 
 ```text
@@ -65,7 +65,7 @@ The JSON Schema is generated from the same types with `schemars`, so schema and 
 +------------------+                     +-----------------------------------+
 | Facts            |                     | Live                              |
 | Items            | --> run_rule    --> |   ProcessRunner, Notifier,        |
-+------------------+     run_triggered   |   HistoryStore                    |
++------------------+     run_triggered   |   HistoryStore, Confirmations     |
                                          | or                                |
                                          | DryRun                            |
                                          |   notes requests, holds nothing   |
@@ -119,6 +119,17 @@ Alternatives: placeholders in strings (`"{item}/target"`) introduce an interpola
 ### Items from a typed source
 
 Items come from `dir = { under, containing }` rather than a command's output or a glob. A typed source has no side effects, so `--dry-run` performs the search and shows the real items; a user command could not be run in a dry run. Globs cannot express "contains `Cargo.toml`".
+
+### Confirmation through pending requests
+
+A rule with `confirm` posts a request file and waits for `nap confirm` or `nap skip` to write the answer into it. `Live::confirm` posts the request, then announces it with an ordinary notification, then waits; `platform::PendingConfirmations` does the waiting, looking at the file a few times a second and giving up on the deadline or on a stop signal. Only the scheduler asks: `run_triggered` asks, `run_rule` (behind `nap run`) does not, because typing the command is the yes.
+
+- **The same on both systems.** It needs only what Nap already uses: notifications and its state directory.
+- **The person sees everything.** `nap pending` shows the full command and item list in a terminal, which a dialog cannot fit.
+- **Testable end to end.** The daemon tests answer requests with the real commands.
+- **No answer, no run.** The default is the safe one, so an unattended machine never acts on a rule nobody looked at.
+
+Alternatives: a dialog with Run and Skip buttons (`osascript display dialog`, `notify-send --action --wait`) needs a person at the screen, but Linux support depends on the notification daemon, and SSH or headless sessions could never answer. Announcing and running unless stopped leaves the action running when nobody looks. The cost of the chosen design is that anything able to run `nap` as the user can answer, so `confirm` guards against unattended mistakes, not against an agent allowed to run `nap confirm`. A dialog could later be added as another way to write the same answer.
 
 ### Environment and files
 

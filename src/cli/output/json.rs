@@ -14,7 +14,7 @@ use serde::Serialize;
 
 use crate::engine::{
     Check, CheckKind, CommandSpec, Evaluation, FactError, ItemError, Next, Notification, Planned,
-    RunRecord, Selection,
+    Request, RunRecord, Selection,
 };
 use crate::manifest::{ConfigDiagnostic, Trigger};
 
@@ -59,12 +59,14 @@ pub fn history(records: &[&RunRecord]) -> String {
 pub fn dry_run(
     rule: &str,
     planned: &[Planned],
+    confirm: Option<Duration>,
     condition: Option<&Result<Evaluation, FactError>>,
 ) -> String {
     document(&DryRunReport {
         rule,
         actions: planned.iter().map(ActionReport::from).collect(),
         for_each: None,
+        confirm: confirm.map(ConfirmReport::from),
         when: condition.map(ConditionReport::from),
     })
 }
@@ -76,6 +78,7 @@ pub fn dry_run_for_each(
     command: &CommandSpec,
     selection: &Result<Selection, ItemError>,
     until: Option<&Result<Evaluation, FactError>>,
+    confirm: Option<Duration>,
     condition: Option<&Result<Evaluation, FactError>>,
 ) -> String {
     let for_each = match selection {
@@ -101,6 +104,7 @@ pub fn dry_run_for_each(
         rule,
         actions: vec![ActionReport::Exec(CommandReport::from(command))],
         for_each: Some(for_each),
+        confirm: confirm.map(ConfirmReport::from),
         when: condition.map(ConditionReport::from),
     })
 }
@@ -127,6 +131,17 @@ pub fn next(now: Timestamp, rules: &[Upcoming<'_>]) -> String {
             })
             .collect(),
     })
+}
+
+/// The requests waiting for an answer, as of `now`, each as its request
+/// file stores it.
+pub fn pending(now: Timestamp, requests: &[&Request]) -> String {
+    #[derive(Serialize)]
+    struct PendingReport<'a> {
+        now: Timestamp,
+        requests: &'a [&'a Request],
+    }
+    document(&PendingReport { now, requests })
 }
 
 /// One pretty-printed JSON document and a newline.
@@ -184,7 +199,23 @@ struct DryRunReport<'a> {
     #[serde(skip_serializing_if = "Option::is_none")]
     for_each: Option<ForEachReport>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    confirm: Option<ConfirmReport>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     when: Option<ConditionReport>,
+}
+
+/// That the scheduler asks before running, and how long it waits.
+#[derive(Serialize)]
+struct ConfirmReport {
+    within_ms: u64,
+}
+
+impl From<Duration> for ConfirmReport {
+    fn from(within: Duration) -> Self {
+        Self {
+            within_ms: millis(within),
+        }
+    }
 }
 
 /// Externally tagged, like actions in the config: `{ "exec": … }`.
@@ -449,6 +480,11 @@ action = { exec = ["cargo", "clean"] }
             .rules;
         let when = rules[0].when.as_ref().unwrap();
         let evaluation = evaluate(when, Some(Path::new("/home/nap")), &mut Fixed);
-        insta::assert_snapshot!(dry_run("reclaim-rust-targets", &[], Some(&evaluation)));
+        insta::assert_snapshot!(dry_run(
+            "reclaim-rust-targets",
+            &[],
+            Some(Duration::from_secs(7200)),
+            Some(&evaluation)
+        ));
     }
 }

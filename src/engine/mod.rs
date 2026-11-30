@@ -17,6 +17,7 @@
 //! facts and items are read are left to traits implemented per platform in
 //! the `platform` module.
 
+mod confirm;
 mod effects;
 mod facts;
 mod history;
@@ -24,6 +25,7 @@ mod items;
 mod run;
 mod schedule;
 
+pub use confirm::{Answer, AnswerError, Confirmations, PendingError, PendingStore, Reply, Request};
 pub use effects::{
     CommandSpec, DryRun, EffectError, ExecOutcome, Live, Notification, Notifier, Planned,
     ProcessRunner,

@@ -37,6 +37,7 @@ Exit status is 0 only if the action succeeded. A failing, timed-out, interrupted
 Reports what would happen and performs no side effects: no process is started, no notification is shown, nothing is recorded.
 
 - Facts are read for real, since reading changes nothing. Each part of `when` is shown with its current value and whether the scheduler would run the rule.
+- A rule with `confirm` is noted: the scheduler would ask first, `nap run` does not.
 - For a `for-each` rule, the search and measurements run for real and the items are listed in order with their size and age. Where `until` would stop the loop cannot be known without running the action.
 
 The mechanism is described in [Architecture](architecture.md#effects-and-senses).
@@ -92,6 +93,16 @@ Shows, for every rule or for `<rule>`, its trigger, when it last started (local 
 For a rule with a `when`, NEXT ends in "if `when` holds": the scheduler skips that turn if the condition does not hold then. See [Scheduling](scheduling.md#triggers).
 
 With `--json`, see [Next](#next).
+
+## `nap pending [--json]`
+
+Lists the rules waiting for an answer before they run: what each would run, in which items, and until when it waits. Requests already answered or expired are left out. See [Confirmation](execution.md#confirmation).
+
+With `--json`, see [Pending](#pending).
+
+## `nap confirm <rule>` and `nap skip <rule>`
+
+Answer a waiting rule: `confirm` lets it run, `skip` records it as `declined` and runs nothing. Both exit non-zero if the rule is not waiting, its request has expired, or it has already been answered. Neither loads the config.
 
 ## `nap schema`
 
@@ -170,6 +181,7 @@ From `nap run <rule> --dry-run --json`:
 | `rule`     | Rule name                                                                                                                                                |
 | `actions`  | What would be done, keyed like the config: `{ "exec": { argv, cwd, env, timeout_ms } }` with `~` expanded, or `{ "notify": { title, body } }`            |
 | `for_each` | `for-each` rules only: `found`, `unmeasured`, the `items` in the order they would be visited, and `until`; or `{ "error" }` if the items cannot be found |
+| `confirm`  | Rules with `confirm` only: `{ "within_ms" }`, how long the scheduler would wait for an answer (`nap run` does not ask)                                   |
 | `when`     | Rules with `when` only: whether it holds right now (`nap run` ignores it; the scheduler would not)                                                       |
 
 A condition (`when`, `until`) is `{ "holds", "checks" }`, or `{ "error" }` when a fact cannot be read. Each check has `text`, which says for people what was tested and what was found, and `holds`. The other keys say the same for programs:
@@ -229,6 +241,40 @@ From `nap next --json`:
 | `last_start`  | When it last started, RFC 3339, UTC; left out if it never ran                                                   |
 | `next`        | `"now"`, `{ "at": time }`, `"on_change"`, `"at_login"`, `"manual"`, or `"unknown"` if no time can be worked out |
 
+### Pending
+
+From `nap pending --json`. Each request is the request file as stored:
+
+```json
+{
+  "now": "2026-11-28T12:05:00Z",
+  "requests": [
+    {
+      "rule": "clean-stale-repos",
+      "asked_at": "2026-11-28T12:00:00Z",
+      "deadline": "2026-11-28T14:00:00Z",
+      "command": { "argv": ["git", "clean", "-fdx"], "timeout_ms": 600000 },
+      "items": [
+        {
+          "path": "/home/me/code/old",
+          "size_bytes": 1073741824,
+          "age_ms": 7776000000
+        }
+      ]
+    }
+  ]
+}
+```
+
+| Key        | Value                                                                                    |
+| ---------- | ---------------------------------------------------------------------------------------- |
+| `now`      | The time the answer is for, RFC 3339, UTC                                                |
+| `rule`     | Rule name                                                                                |
+| `asked_at` | When the rule asked, RFC 3339, UTC                                                       |
+| `deadline` | When the request expires unanswered                                                      |
+| `command`  | `{ argv, cwd, env, timeout_ms }` with `~` expanded; no `cwd` for a `for-each` rule       |
+| `items`    | `for-each` rules only: the items a yes covers, in order, as measured when the rule asked |
+
 ## Files
 
 | File               | Location                                                                                    |
@@ -236,6 +282,7 @@ From `nap next --json`:
 | Config             | `$XDG_CONFIG_HOME/nap/nap.toml`, default `~/.config/nap/nap.toml`                           |
 | History            | `$XDG_STATE_HOME/nap/history.jsonl`, default `~/.local/state/nap/history.jsonl`             |
 | Daemon lock        | next to the history                                                                         |
+| Pending requests   | `pending/<rule>.json` next to the history                                                   |
 | Daemon log (macOS) | `daemon.log` next to the history; moved to `daemon.log.old` at start once it exceeds 10 MiB |
 
 On Linux the daemon's output goes to the systemd journal (`journalctl --user -u nap`).

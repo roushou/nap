@@ -106,6 +106,12 @@ pub enum RunResult {
         /// How many items the action did not succeed in.
         failed: usize,
     },
+    /// The rule asked for confirmation and someone answered no. Nothing
+    /// was done.
+    Declined,
+    /// The rule asked for confirmation and nobody answered in time.
+    /// Nothing was done.
+    Unanswered,
     /// Nothing was done, because this was a dry run. Never stored.
     DryRun,
 }
@@ -277,6 +283,8 @@ mod tests {
             RunResult::Error {
                 message: "cannot start `cargo`: No such file or directory".into(),
             },
+            RunResult::Declined,
+            RunResult::Unanswered,
         ]
     }
 
@@ -409,7 +417,10 @@ mod tests {
     #[test]
     fn only_success_counts_as_success() {
         let successes: Vec<bool> = every_result().iter().map(RunResult::is_success).collect();
-        assert_eq!(successes, [true, false, false, false, false, false]);
+        assert_eq!(
+            successes,
+            [true, false, false, false, false, false, false, false]
+        );
         assert!(!RunResult::DryRun.is_success());
     }
 }

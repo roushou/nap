@@ -1,6 +1,6 @@
 ---
 source: src/manifest/fixtures.rs
-expression: "serde_json::to_string_pretty(&nap_manifest::schema()).unwrap()"
+expression: "serde_json::to_string_pretty(&super::schema()).unwrap()"
 ---
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -128,6 +128,20 @@ expression: "serde_json::to_string_pretty(&nap_manifest::schema()).unwrap()"
       ],
       "pattern": "^(/|~$|~/)"
     },
+    "Confirm": {
+      "description": "Ask before running: the scheduler posts a request, answered with\n`nap confirm <rule>` or `nap skip <rule>`. Nothing runs without a yes.",
+      "type": "object",
+      "properties": {
+        "within": {
+          "description": "How long to wait for an answer. With none by then, the firing is\nskipped.",
+          "$ref": "#/$defs/Within"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "within"
+      ]
+    },
     "DirSource": {
       "description": "Directories found by searching under a root for ones that contain an\nentry with a given name.\n\nThe search does not follow symlinks, does not enter hidden directories,\nand does not look inside a directory that has already matched, so a\nproject with nested members is one item.",
       "type": "object",
@@ -192,6 +206,10 @@ expression: "serde_json::to_string_pretty(&nap_manifest::schema()).unwrap()"
       "description": "Run a command.",
       "type": "object",
       "properties": {
+        "confirm": {
+          "description": "Ask a person before running, each time the scheduler starts the rule.",
+          "$ref": "#/$defs/Confirm"
+        },
         "cwd": {
           "description": "Directory to run the command in.",
           "$ref": "#/$defs/ConfigPath"
@@ -519,6 +537,17 @@ expression: "serde_json::to_string_pretty(&nap_manifest::schema()).unwrap()"
       },
       "additionalProperties": false,
       "minProperties": 1
+    },
+    "Within": {
+      "description": "A duration greater than zero: a whole number and a unit (`s`, `m`, `h`, `d` or `w`), optionally several in a row, like `1h 30m`.",
+      "type": "string",
+      "examples": [
+        "30m",
+        "6h",
+        "1h 30m",
+        "7d"
+      ],
+      "pattern": "^[0-9]+[smhdw]( *[0-9]+[smhdw])*$"
     }
   }
 }

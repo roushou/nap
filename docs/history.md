@@ -30,13 +30,14 @@ Every run is appended to `history.jsonl` as one JSON object per line. Location: 
 
 ## What is recorded
 
-| Event                                                                    | Recorded             |
-| ------------------------------------------------------------------------ | -------------------- |
-| Rule ran (any result)                                                    | yes                  |
-| `for-each` run that selected no items, or stopped by `until` immediately | yes                  |
-| `when` fact could not be read                                            | yes, as `error`      |
-| `when` did not hold                                                      | no (daemon log only) |
-| Rule skipped because it was still running                                | no (daemon log only) |
-| `nap run --dry-run`                                                      | no                   |
+| Event                                                                    | Recorded                           |
+| ------------------------------------------------------------------------ | ---------------------------------- |
+| Rule ran (any result)                                                    | yes                                |
+| `for-each` run that selected no items, or stopped by `until` immediately | yes                                |
+| `when` fact could not be read                                            | yes, as `error`                    |
+| `confirm` answered no, or not at all                                     | yes, as `declined` or `unanswered` |
+| `when` did not hold                                                      | no (daemon log only)               |
+| Rule skipped because it was still running                                | no (daemon log only)               |
+| `nap run --dry-run`                                                      | no                                 |
 
 The scheduler reads the history to find each rule's last start; see [Scheduling](scheduling.md#loop). `nap history` displays it in the local time zone.

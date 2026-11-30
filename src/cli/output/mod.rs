@@ -12,10 +12,10 @@ use jiff::Timestamp;
 use jiff::tz::TimeZone;
 
 use crate::engine::{
-    Check, CommandSpec, Evaluation, FactError, ItemError, Next, Notification, Planned, RunRecord,
-    RunResult, Selection,
+    Check, CommandSpec, Evaluation, FactError, ItemError, Next, Notification, Planned, Request,
+    RunRecord, RunResult, Selection,
 };
-use crate::manifest::{ForEach, Rule, Trigger};
+use crate::manifest::{Bytes, ForEach, Rule, Trigger};
 
 /// A duration for people: `340ms`, `1.2s`, `2m 5s`, `1h 30m`.
 pub fn duration(duration: Duration) -> String {
@@ -71,6 +71,7 @@ fn quote(word: &OsStr) -> String {
 pub fn dry_run(
     rule: &str,
     planned: &[Planned],
+    confirm: Option<Duration>,
     condition: Option<&Result<Evaluation, FactError>>,
 ) -> String {
     let mut out = String::new();
@@ -81,9 +82,20 @@ pub fn dry_run(
             Planned::Notify(notification) => planned_notification(&mut out, rule, notification),
         };
     }
+    confirm_section(&mut out, rule, confirm);
     condition_section(&mut out, condition);
     out.push_str(DRY_RUN_FOOTER);
     out
+}
+
+/// That the scheduler would ask before running, if the action has `confirm`.
+fn confirm_section(out: &mut String, rule: &str, confirm: Option<Duration>) {
+    if let Some(within) = confirm {
+        out.push_str(&format!(
+            "the scheduler would ask first, and wait up to {} for `nap confirm {rule}`; `nap run` does not ask\n",
+            duration(within)
+        ));
+    }
 }
 
 const DRY_RUN_FOOTER: &str = "dry run: nothing was run and nothing was recorded\n";
@@ -122,6 +134,7 @@ pub fn dry_run_for_each(
     command: &CommandSpec,
     selection: &Result<Selection, ItemError>,
     until: Option<&Result<Evaluation, FactError>>,
+    confirm: Option<Duration>,
     condition: Option<&Result<Evaluation, FactError>>,
 ) -> String {
     let mut out = format!(
@@ -208,6 +221,7 @@ pub fn dry_run_for_each(
         Some(Err(error)) => out.push_str(&format!("its `until` cannot be evaluated: {error}\n")),
     }
 
+    confirm_section(&mut out, rule.name.as_str(), confirm);
     condition_section(&mut out, condition);
     out.push_str(DRY_RUN_FOOTER);
     out
@@ -262,6 +276,58 @@ fn planned_notification(
     writeln!(out, "  text: {}", notification.body)
 }
 
+/// The requests waiting for an answer, as of `now`, with times in `zone`.
+pub fn pending(requests: &[&Request], now: Timestamp, zone: &TimeZone) -> String {
+    if requests.is_empty() {
+        return "Nothing is waiting for an answer.\n".to_owned();
+    }
+    let mut out = String::new();
+    for request in requests {
+        let rule = &request.rule;
+        let left = Duration::try_from(request.deadline.duration_since(now)).unwrap_or_default();
+        let deadline = request.deadline.to_zoned(zone.clone()).strftime("%H:%M");
+        let argv: Vec<String> = request
+            .command
+            .argv
+            .iter()
+            .map(|word| quote(OsStr::new(word)))
+            .collect();
+        out.push_str(&format!(
+            "rule `{rule}` asks to run, until {deadline} ({} left):\n  {}\n",
+            rough(left),
+            argv.join(" ")
+        ));
+        if let Some(cwd) = &request.command.cwd {
+            out.push_str(&format!("  in {cwd}\n"));
+        }
+        for (name, value) in &request.command.env {
+            out.push_str(&format!("  with {name}={}\n", quote(OsStr::new(value))));
+        }
+        if let Some(timeout) = request.command.timeout_ms {
+            let timeout = duration(Duration::from_millis(timeout));
+            out.push_str(&format!("  for at most {timeout}\n"));
+        }
+        if let Some(items) = &request.items {
+            let noun = if items.len() == 1 { "item" } else { "items" };
+            out.push_str(&format!("  in each of these {} {noun}:\n", items.len()));
+            let width = items.iter().map(|item| item.path.len()).max().unwrap_or(0);
+            for (position, item) in items.iter().enumerate() {
+                out.push_str(&format!(
+                    "  {:>2}. {:width$}  {}, modified {} ago\n",
+                    position + 1,
+                    item.path,
+                    Bytes::new(item.size_bytes).approximately(),
+                    rough(Duration::from_millis(item.age_ms)),
+                ));
+            }
+        }
+        out.push_str(&format!(
+            "  answer with `nap confirm {rule}` or `nap skip {rule}`\n"
+        ));
+    }
+    out
+}
+
 /// One line saying how a run went.
 pub fn run_summary(record: &RunRecord) -> String {
     let rule = &record.rule;
@@ -303,6 +369,10 @@ pub fn run_summary(record: &RunRecord) -> String {
         RunResult::Error { message } => format!("rule `{rule}` could not run: {message}"),
         RunResult::ItemsFailed { failed } => {
             format!("rule `{rule}` failed in {failed} items after {took}")
+        }
+        RunResult::Declined => format!("rule `{rule}` was not run: the answer was no"),
+        RunResult::Unanswered => {
+            format!("rule `{rule}` was not run: nobody answered within {took}")
         }
         RunResult::DryRun => format!("rule `{rule}` was not run"),
     }
@@ -461,6 +531,8 @@ fn result(result: &RunResult) -> String {
         RunResult::Interrupted => "interrupted".to_owned(),
         RunResult::Error { message } => format!("error: {message}"),
         RunResult::ItemsFailed { failed } => format!("{failed} items failed"),
+        RunResult::Declined => "declined".to_owned(),
+        RunResult::Unanswered => "unanswered".to_owned(),
         RunResult::DryRun => "dry run".to_owned(),
     }
 }
@@ -526,7 +598,12 @@ mod tests {
 
     #[test]
     fn a_dry_run_lists_everything_about_the_command() {
-        insta::assert_snapshot!(dry_run("tidy", &[Planned::Exec(command())], None));
+        insta::assert_snapshot!(dry_run(
+            "tidy",
+            &[Planned::Exec(command())],
+            Some(Duration::from_secs(7200)),
+            None
+        ));
     }
 
     #[test]
@@ -539,7 +616,7 @@ mod tests {
             timeout: None,
         };
         assert_eq!(
-            dry_run("noop", &[Planned::Exec(bare)], None),
+            dry_run("noop", &[Planned::Exec(bare)], None, None),
             "rule `noop` would run:\n  true\ndry run: nothing was run and nothing was recorded\n"
         );
     }
@@ -550,7 +627,12 @@ mod tests {
             title: "Nap".into(),
             body: "Disk is almost full".into(),
         };
-        insta::assert_snapshot!(dry_run("warn", &[Planned::Notify(notification)], None));
+        insta::assert_snapshot!(dry_run(
+            "warn",
+            &[Planned::Notify(notification)],
+            None,
+            None
+        ));
     }
 
     /// A check for the text output, which reads only `text`, `holds` and
@@ -600,6 +682,7 @@ mod tests {
         insta::assert_snapshot!(dry_run(
             "tidy",
             &[Planned::Exec(command())],
+            None,
             Some(&Ok(evaluation))
         ));
     }
@@ -618,7 +701,7 @@ mod tests {
             checks: vec![check("power is ac, wanted ac", true, vec![])],
         };
         assert_eq!(
-            dry_run("noop", &[Planned::Exec(bare())], Some(&Ok(holds))),
+            dry_run("noop", &[Planned::Exec(bare())], None, Some(&Ok(holds))),
             "rule `noop` would run:\n  true\n\
              its `when` condition holds right now:\n  ✓ power is ac, wanted ac\n\
              `nap run` ignores `when`; the scheduler would run this rule right now\n\
@@ -630,7 +713,7 @@ mod tests {
             detail: "cannot run `pmset`".to_owned(),
         };
         assert_eq!(
-            dry_run("noop", &[Planned::Exec(bare())], Some(&Err(error))),
+            dry_run("noop", &[Planned::Exec(bare())], None, Some(&Err(error))),
             "rule `noop` would run:\n  true\n\
              its `when` condition cannot be evaluated: cannot read `power`: cannot run `pmset`\n\
              dry run: nothing was run and nothing was recorded\n"
@@ -801,6 +884,7 @@ mod tests {
             &clean(),
             &selection,
             Some(&until),
+            Some(Duration::from_secs(3600)),
             Some(&when)
         ));
     }
@@ -815,7 +899,7 @@ mod tests {
             unmeasured: 0,
             selected: vec![],
         });
-        let text = dry_run_for_each(&rule, for_each, &clean(), &none, None, None);
+        let text = dry_run_for_each(&rule, for_each, &clean(), &none, None, None, None);
         assert!(
             text.contains(
                 "none of the 12 directories under `~/code` containing `Cargo.toml` match\n"
@@ -836,7 +920,7 @@ mod tests {
                 vec![],
             )],
         });
-        let text = dry_run_for_each(&rule, for_each, &clean(), &some, Some(&holds), None);
+        let text = dry_run_for_each(&rule, for_each, &clean(), &some, Some(&holds), None, None);
         assert!(
             text.contains(
                 "1 of 1 directory under `~/code` containing `Cargo.toml` match, largest first:\n"
@@ -854,7 +938,7 @@ mod tests {
             action: "search `/home/nap/code`".into(),
             detail: "Permission denied".into(),
         });
-        let text = dry_run_for_each(&rule, for_each, &clean(), &error, None, None);
+        let text = dry_run_for_each(&rule, for_each, &clean(), &error, None, None, None);
         assert!(
             text.contains(
                 "its items cannot be found: cannot search `/home/nap/code`: Permission denied\n"

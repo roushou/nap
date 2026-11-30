@@ -1,11 +1,13 @@
 //! Running one rule.
 
+use std::collections::BTreeSet;
 use std::ffi::OsString;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use jiff::{Timestamp, Unit};
 
+use super::confirm::{Answer, Request};
 use super::effects::{CommandSpec, EffectError, Effects, ExecOutcome, Notification, NotifyOutcome};
 use super::facts::{Evaluation, Facts, evaluate};
 use super::history::{ItemRecord, RunReason, RunRecord, RunResult};
@@ -85,30 +87,63 @@ pub fn run_rule(
     senses: &mut Senses<'_>,
     effects: &mut dyn Effects,
 ) -> Result<RunRecord, RunError> {
-    let home_unknown = |source| RunError::HomeUnknown {
-        rule: rule.name.to_string(),
-        source,
-    };
-    // Resolve everything before starting the clock or touching the world.
-    let prepared = match &rule.action {
+    let prepared = prepare(rule, context)?;
+    let started = (context.clock.now(), Instant::now());
+    perform(rule, &prepared, context, started, None, senses, effects)
+}
+
+/// Resolves everything an action needs, before starting the clock or
+/// touching the world.
+fn prepare(rule: &Rule, context: RunContext<'_>) -> Result<Prepared, RunError> {
+    Ok(match &rule.action {
         Action::Exec(exec) => {
-            Prepared::Exec(resolve_command(exec, context.home).map_err(home_unknown)?)
+            let command =
+                resolve_command(exec, context.home).map_err(|source| RunError::HomeUnknown {
+                    rule: rule.name.to_string(),
+                    source,
+                })?;
+            Prepared::Exec(command)
         }
         Action::Notify(notify) => Prepared::Notify(notification(notify, rule)),
-    };
+    })
+}
 
-    let started_at = context.clock.now();
-    let timer = Instant::now();
-    let (result, items) = match (&prepared, &rule.for_each) {
+/// Carries out a prepared action and records the run as having started at
+/// `started`. For a `for-each` rule, `approved` limits the items to those a
+/// person said yes to.
+fn perform(
+    rule: &Rule,
+    prepared: &Prepared,
+    context: RunContext<'_>,
+    started: (Timestamp, Instant),
+    approved: Option<&BTreeSet<PathBuf>>,
+    senses: &mut Senses<'_>,
+    effects: &mut dyn Effects,
+) -> Result<RunRecord, RunError> {
+    let started_at = started.0;
+    let (result, items) = match (prepared, &rule.for_each) {
         (Prepared::Exec(command), Some(for_each)) => {
-            let (result, items) =
-                for_each_item(for_each, command, context, started_at, senses, effects);
+            let (result, items) = for_each_item(
+                for_each, command, context, started_at, approved, senses, effects,
+            );
             (result, Some(items))
         }
         (Prepared::Exec(command), None) => (exec_result(effects.exec(command), command), None),
         (Prepared::Notify(notification), _) => (notify_result(effects.notify(notification)), None),
     };
+    finish(rule, context, started, result, items, effects)
+}
 
+/// Records how a run that started at `started` ended.
+fn finish(
+    rule: &Rule,
+    context: RunContext<'_>,
+    started: (Timestamp, Instant),
+    result: RunResult,
+    items: Option<Vec<ItemRecord>>,
+    effects: &mut dyn Effects,
+) -> Result<RunRecord, RunError> {
+    let (started_at, timer) = started;
     let record = RunRecord {
         rule: rule.name.clone(),
         started_at,
@@ -126,6 +161,66 @@ pub fn run_rule(
     }
 }
 
+/// Runs `rule`, first asking for a yes if its action has `confirm`.
+///
+/// A `for-each` rule asks about the items it would run in now, and a yes
+/// covers those items only. With no items there is nothing to ask about, so
+/// it runs (and does nothing) without asking. The run is recorded as
+/// starting when the rule asked.
+fn run_confirmed(
+    rule: &Rule,
+    context: RunContext<'_>,
+    senses: &mut Senses<'_>,
+    effects: &mut dyn Effects,
+) -> Result<RunRecord, RunError> {
+    let within = match &rule.action {
+        Action::Exec(exec) => exec.confirm.map(|confirm| confirm.within.get()),
+        Action::Notify(_) => None,
+    };
+    let prepared = prepare(rule, context)?;
+    let started = (context.clock.now(), Instant::now());
+    let (Some(within), Prepared::Exec(command)) = (within, &prepared) else {
+        return perform(rule, &prepared, context, started, None, senses, effects);
+    };
+
+    let items = match &rule.for_each {
+        None => None,
+        Some(for_each) => match select(for_each, context.home, started.0, senses.items) {
+            Ok(selection) if !selection.selected.is_empty() => Some(selection.selected),
+            // Nothing to run in, or the search failed, which the run records.
+            _ => return perform(rule, &prepared, context, started, None, senses, effects),
+        },
+    };
+    let request = Request::new(
+        rule.name.clone(),
+        started.0,
+        within,
+        command,
+        items.as_deref(),
+    );
+    let result = match effects.confirm(&request) {
+        Ok(Answer::Yes) => {
+            let approved = request.approved();
+            return perform(
+                rule,
+                &prepared,
+                context,
+                started,
+                approved.as_ref(),
+                senses,
+                effects,
+            );
+        }
+        Ok(Answer::No) => RunResult::Declined,
+        Ok(Answer::None) => RunResult::Unanswered,
+        Ok(Answer::Interrupted) => RunResult::Interrupted,
+        Err(error) => RunResult::Error {
+            message: format!("cannot ask for confirmation: {}", error.chain()),
+        },
+    };
+    finish(rule, context, started, result, None, effects)
+}
+
 /// Runs `command` in each selected item in turn, until `until` holds or the
 /// items run out. Returns how the run as a whole went and what happened in
 /// each item the command ran in.
@@ -134,10 +229,11 @@ fn for_each_item(
     command: &CommandSpec,
     context: RunContext<'_>,
     now: Timestamp,
+    approved: Option<&BTreeSet<PathBuf>>,
     senses: &mut Senses<'_>,
     effects: &mut dyn Effects,
 ) -> (RunResult, Vec<ItemRecord>) {
-    let selection = match select(for_each, context.home, now, senses.items) {
+    let mut selection = match select(for_each, context.home, now, senses.items) {
         Ok(selection) => selection,
         Err(error) => {
             return (
@@ -148,6 +244,13 @@ fn for_each_item(
             );
         }
     };
+
+    if let Some(approved) = approved {
+        // Items measured again; only those the person saw stay.
+        selection
+            .selected
+            .retain(|candidate| approved.contains(&candidate.path));
+    }
 
     let mut records = Vec::new();
     for candidate in selection.selected {
@@ -210,7 +313,8 @@ pub enum Attempt {
 }
 
 /// Runs `rule` because its trigger fired: only if its `when` condition, if
-/// it has one, holds right now.
+/// it has one, holds right now, and, if its action has `confirm`, only once
+/// a person says yes.
 ///
 /// A condition that cannot be evaluated, because a fact cannot be read, is
 /// neither true nor false. The rule does not run, and that is recorded as a
@@ -224,11 +328,11 @@ pub fn run_triggered(
     effects: &mut dyn Effects,
 ) -> Result<Attempt, RunError> {
     let Some(when) = &rule.when else {
-        return run_rule(rule, context, senses, effects).map(Attempt::Ran);
+        return run_confirmed(rule, context, senses, effects).map(Attempt::Ran);
     };
     match evaluate(when, context.home, senses.facts) {
         Ok(evaluation) if evaluation.holds => {
-            run_rule(rule, context, senses, effects).map(Attempt::Ran)
+            run_confirmed(rule, context, senses, effects).map(Attempt::Ran)
         }
         Ok(evaluation) => Ok(Attempt::Skipped(evaluation)),
         Err(error) => {
@@ -329,6 +433,7 @@ mod tests {
     use crate::engine::facts::{FactError, Facts};
     use crate::engine::history::HistoryError;
     use crate::engine::items::testing::FixedItems;
+    use crate::engine::items::{ItemError, Measured};
 
     struct FixedClock;
 
@@ -347,6 +452,9 @@ mod tests {
         exec_queue: std::collections::VecDeque<ExecOutcome>,
         notify_fails: bool,
         record_fails: bool,
+        /// The answer to a request for confirmation; asking fails if none.
+        answer: Option<Answer>,
+        asked: Vec<Request>,
         executed: Vec<CommandSpec>,
         notified: Vec<Notification>,
         recorded: Vec<RunRecord>,
@@ -395,6 +503,14 @@ mod tests {
             }
             self.recorded.push(record.clone());
             Ok(())
+        }
+
+        fn confirm(&mut self, request: &Request) -> Result<Answer, EffectError> {
+            self.asked.push(request.clone());
+            self.answer.ok_or_else(|| EffectError::NotifierFailed {
+                tool: "notify-send".into(),
+                detail: "no display".into(),
+            })
         }
     }
 
@@ -1035,5 +1151,170 @@ action = { exec = ["true"] }"#;
         let mut fake = Fake::exec(Ok(ExecOutcome::Exited { code: 0 }));
         let record = run(&rule(EXEC), &mut fake).unwrap();
         assert_eq!(record.items, None);
+    }
+
+    const CONFIRMED: &str = r#"action = { exec = ["git", "clean", "-fdx"], cwd = "~/scratch", confirm = { within = "2h" } }"#;
+
+    fn triggered_with(
+        rule: &Rule,
+        items: &mut dyn Items,
+        effects: &mut dyn Effects,
+    ) -> Result<RunRecord, RunError> {
+        let context = RunContext {
+            home: Some(Path::new("/home/nap")),
+            reason: RunReason::Every,
+            clock: &FixedClock,
+        };
+        let mut facts = FixedFacts::new(10, PowerSource::Ac);
+        let attempt = run_triggered(
+            rule,
+            context,
+            &mut Senses {
+                facts: &mut facts,
+                items,
+            },
+            effects,
+        )?;
+        let Attempt::Ran(record) = attempt else {
+            panic!("expected a run, got {attempt:?}")
+        };
+        Ok(record)
+    }
+
+    fn answering(answer: Answer) -> Fake {
+        Fake {
+            answer: Some(answer),
+            exec_queue: vec![ExecOutcome::Exited { code: 0 }; 4].into(),
+            ..Fake::default()
+        }
+    }
+
+    #[test]
+    fn a_confirmed_rule_asks_and_runs_only_after_a_yes() {
+        let mut fake = answering(Answer::Yes);
+        let record =
+            triggered_with(&rule(CONFIRMED), &mut FixedItems::default(), &mut fake).unwrap();
+
+        let [request] = fake.asked.as_slice() else {
+            panic!("expected one request, got {:?}", fake.asked)
+        };
+        assert_eq!(request.rule.as_str(), "tidy");
+        assert_eq!(request.asked_at, FixedClock.now());
+        assert_eq!(request.deadline, "2026-11-28T20:22:03Z".parse().unwrap());
+        assert_eq!(request.command.argv, ["git", "clean", "-fdx"]);
+        assert_eq!(request.command.cwd.as_deref(), Some("/home/nap/scratch"));
+        assert_eq!(request.items, None);
+
+        assert_eq!(fake.executed.len(), 1);
+        assert_eq!(record.result, RunResult::Success);
+        assert_eq!(record.started_at, FixedClock.now());
+        assert_eq!(fake.recorded, [record]);
+    }
+
+    #[test]
+    fn anything_but_a_yes_runs_nothing_and_is_recorded() {
+        let cases = [
+            (Some(Answer::No), RunResult::Declined),
+            (Some(Answer::None), RunResult::Unanswered),
+            (Some(Answer::Interrupted), RunResult::Interrupted),
+            (
+                None,
+                RunResult::Error {
+                    message: "cannot ask for confirmation: `notify-send` could not show the notification: no display".into(),
+                },
+            ),
+        ];
+        for (answer, expected) in cases {
+            let mut fake = Fake {
+                answer,
+                ..Fake::default()
+            };
+            let record =
+                triggered_with(&rule(CONFIRMED), &mut FixedItems::default(), &mut fake).unwrap();
+            assert!(fake.executed.is_empty(), "ran after {answer:?}");
+            assert_eq!(record.result, expected);
+            assert_eq!(record.items, None);
+            assert_eq!(fake.recorded, [record]);
+        }
+    }
+
+    #[test]
+    fn nap_run_does_not_ask() {
+        let mut fake = Fake::exec(Ok(ExecOutcome::Exited { code: 0 }));
+        let record = run(&rule(CONFIRMED), &mut fake).unwrap();
+        assert!(fake.asked.is_empty());
+        assert_eq!(record.result, RunResult::Success);
+    }
+
+    /// A file system where more projects turn up after the first search.
+    struct Growing {
+        before: FixedItems,
+        after: FixedItems,
+        searches: usize,
+    }
+
+    impl Items for Growing {
+        fn find(&mut self, under: &Path, containing: &str) -> Result<Vec<PathBuf>, ItemError> {
+            self.searches += 1;
+            if self.searches == 1 {
+                self.before.find(under, containing)
+            } else {
+                self.after.find(under, containing)
+            }
+        }
+
+        fn measure(&mut self, path: &Path) -> Result<Option<Measured>, ItemError> {
+            self.after.measure(path)
+        }
+    }
+
+    #[test]
+    fn a_yes_covers_only_the_items_that_were_shown() {
+        let confirmed = FOR_EACH.replace(
+            r#"timeout = "10m","#,
+            r#"timeout = "10m", confirm = { within = "1h" },"#,
+        );
+        let mut items = Growing {
+            before: FixedItems::projects(&[("big", 9, 30), ("medium", 4, 30)]),
+            after: projects(),
+            searches: 0,
+        };
+        let mut fake = answering(Answer::Yes);
+        let record = triggered_with(&rule(&confirmed), &mut items, &mut fake).unwrap();
+
+        let shown: Vec<&str> = fake.asked[0]
+            .items
+            .as_ref()
+            .unwrap()
+            .iter()
+            .map(|item| item.path.as_str())
+            .collect();
+        assert_eq!(shown, ["/home/nap/code/big", "/home/nap/code/medium"]);
+        // `large` turned up after the question, so it is not run in.
+        assert_eq!(
+            ran_in(&fake),
+            ["/home/nap/code/big", "/home/nap/code/medium"]
+        );
+        assert_eq!(record.result, RunResult::Success);
+    }
+
+    #[test]
+    fn with_no_items_there_is_nothing_to_ask_about() {
+        let confirmed = FOR_EACH.replace(
+            r#"timeout = "10m","#,
+            r#"timeout = "10m", confirm = { within = "1h" },"#,
+        );
+        let mut fake = Fake::default();
+        let record = triggered_with(
+            &rule(&confirmed),
+            &mut FixedItems::projects(&[("tiny", 0, 30)]),
+            &mut fake,
+        )
+        .unwrap();
+        assert!(fake.asked.is_empty());
+        assert_eq!(
+            (record.result, record.items),
+            (RunResult::Success, Some(vec![]))
+        );
     }
 }

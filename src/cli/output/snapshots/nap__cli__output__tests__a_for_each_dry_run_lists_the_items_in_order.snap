@@ -1,6 +1,6 @@
 ---
 source: src/cli/output/mod.rs
-expression: "dry_run_for_each(&rule, for_each, &clean(), &selection, Some(&until),\nSome(&when))"
+expression: "dry_run_for_each(&rule, for_each, &clean(), &selection, Some(&until),\nSome(Duration::from_secs(3600)), Some(&when))"
 ---
 rule `reclaim-rust-targets` would run, in each directory listed below:
   cargo clean
@@ -12,6 +12,7 @@ rule `reclaim-rust-targets` would run, in each directory listed below:
 (3 of them have no `target` and are passed over)
 it would stop as soon as its `until` holds, which it does not yet:
   ✗ disk-free of `/home/nap` is 22.5GiB, wanted above 50GiB
+the scheduler would ask first, and wait up to 1h for `nap confirm reclaim-rust-targets`; `nap run` does not ask
 its `when` condition holds right now:
   ✓ disk-free of `/home/nap` is 22.5GiB, wanted below 30GiB
 `nap run` ignores `when`; the scheduler would run this rule right now

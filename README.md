@@ -38,10 +38,11 @@ nap run <rule> --dry-run     # show what a rule would do
 nap run <rule>               # run a rule now
 nap service install          # run the scheduler at login
 nap next                     # show when each rule is next due
+nap pending                  # show rules waiting for `nap confirm` or `nap skip`
 nap history                  # show past runs
 ```
 
-`check`, `run --dry-run`, `next` and `history` take `--json` for scripts and agents; see [JSON output](docs/cli.md#json-output).
+`check`, `run --dry-run`, `next`, `pending` and `history` take `--json` for scripts and agents; see [JSON output](docs/cli.md#json-output).
 
 ## Documentation
 
@@ -59,7 +60,7 @@ nap history                  # show past runs
 
 ## Rule lifecycle
 
-A rule fired by the scheduler passes through these stages. `nap run` skips the overlap check and `when`, and starts at `for-each`.
+A rule fired by the scheduler passes through these stages. `nap run` skips the overlap check, `when` and `confirm`, and starts at `for-each`.
 
 ```text
 trigger due
@@ -71,6 +72,9 @@ previous run still going? ---- yes ---> skipped, not queued
 when holds? ------------------ no ----> skipped: logged, not in history
      |    `------------ unreadable ---> error recorded in history
      | yes, or no `when`
+     v
+confirmed? ------------------- no ----> nothing runs: `declined` or `unanswered` recorded
+     | yes, or no `confirm`
      v
 for-each? ------- no ---> action ------------------+
      | yes                                         |

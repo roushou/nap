@@ -1,0 +1,5 @@
+# `confirm` guards commands; a notification needs no confirmation.
+[[rule]]
+name = "remind"
+trigger = { every = "1d" }
+action = { notify = "Time to tidy up", confirm = { within = "1h" } }
