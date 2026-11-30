@@ -35,7 +35,7 @@ pub use run::{
     Attempt, Clock, RunContext, RunError, Senses, SystemClock, resolve_command, run_rule,
     run_triggered,
 };
-pub use schedule::Planner;
+pub use schedule::{Next, Planner};
 
 /// For the command line's tests, which format these directly.
 #[cfg(test)]

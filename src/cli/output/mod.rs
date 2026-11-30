@@ -8,13 +8,14 @@ use std::ffi::OsStr;
 use std::fmt::Write;
 use std::time::Duration;
 
+use jiff::Timestamp;
 use jiff::tz::TimeZone;
 
 use crate::engine::{
-    Check, CommandSpec, Evaluation, FactError, ItemError, Notification, Planned, RunRecord,
+    Check, CommandSpec, Evaluation, FactError, ItemError, Next, Notification, Planned, RunRecord,
     RunResult, Selection,
 };
-use crate::manifest::{ForEach, Rule};
+use crate::manifest::{ForEach, Rule, Trigger};
 
 /// A duration for people: `340ms`, `1.2s`, `2m 5s`, `1h 30m`.
 pub fn duration(duration: Duration) -> String {
@@ -348,16 +349,21 @@ pub fn history_table(records: &[&RunRecord], zone: &TimeZone) -> String {
         })
         .collect();
 
-    let header = ["WHEN", "RULE", "WHY", "TOOK", "RESULT"].map(str::to_owned);
+    table(["WHEN", "RULE", "WHY", "TOOK", "RESULT"], &rows)
+}
+
+/// Rows under a header, each column as wide as its widest cell.
+fn table<const N: usize>(header: [&str; N], rows: &[[String; N]]) -> String {
+    let header = header.map(str::to_owned);
     let mut widths = header.each_ref().map(|title| title.chars().count());
-    for row in &rows {
+    for row in rows {
         for (width, cell) in widths.iter_mut().zip(row) {
             *width = (*width).max(cell.chars().count());
         }
     }
 
     let mut out = String::new();
-    for row in std::iter::once(&header).chain(&rows) {
+    for row in std::iter::once(&header).chain(rows) {
         let mut line = String::new();
         for (cell, width) in row.iter().zip(widths) {
             // Writing to a `String` cannot fail.
@@ -367,6 +373,66 @@ pub fn history_table(records: &[&RunRecord], zone: &TimeZone) -> String {
         out.push('\n');
     }
     out
+}
+
+/// One rule in `nap next`: when it last started and when it is next due.
+#[derive(Debug, Clone, Copy)]
+pub struct Upcoming<'a> {
+    /// The rule.
+    pub rule: &'a Rule,
+    /// When it last started, from the history; `None` if it never ran.
+    pub last_start: Option<Timestamp>,
+    /// When it is next due.
+    pub next: Next,
+}
+
+/// A trigger as it reads in a sentence: `every 6h`, `at 03:00`.
+pub fn trigger(trigger: &Trigger) -> String {
+    match trigger {
+        Trigger::Every(interval) => format!("every {interval}"),
+        Trigger::At(time) => format!("at {time}"),
+        Trigger::Watch(paths) => {
+            let paths: Vec<String> = paths.as_slice().iter().map(ToString::to_string).collect();
+            format!("watch {}", paths.join(", "))
+        }
+        Trigger::Login => "login".to_owned(),
+        Trigger::Manual => "manual".to_owned(),
+    }
+}
+
+/// When each rule last ran and is next due, with times in `zone`.
+pub fn next_table(rules: &[Upcoming<'_>], zone: &TimeZone) -> String {
+    let time = |at: Timestamp| {
+        at.to_zoned(zone.clone())
+            .strftime("%Y-%m-%d %H:%M:%S")
+            .to_string()
+    };
+    let rows: Vec<[String; 4]> = rules
+        .iter()
+        .map(|upcoming| {
+            let next = match upcoming.next {
+                Next::Now => "now".to_owned(),
+                Next::At(at) => time(at),
+                Next::OnChange => "on change".to_owned(),
+                Next::AtLogin => "at login".to_owned(),
+                Next::Manual => "only by `nap run`".to_owned(),
+                Next::Unknown => "unknown".to_owned(),
+            };
+            let conditional = upcoming.rule.when.is_some()
+                && !matches!(upcoming.next, Next::Manual | Next::Unknown);
+            [
+                upcoming.rule.name.to_string(),
+                trigger(&upcoming.rule.trigger),
+                upcoming.last_start.map_or_else(|| "never".to_owned(), time),
+                if conditional {
+                    format!("{next}, if `when` holds")
+                } else {
+                    next
+                },
+            ]
+        })
+        .collect();
+    table(["RULE", "TRIGGER", "LAST RUN", "NEXT"], &rows)
 }
 
 /// The RESULT column of the history: how the run ended, with a count for a
@@ -854,5 +920,62 @@ mod tests {
     fn every_result_has_a_summary_line() {
         let lines: Vec<String> = records().iter().map(run_summary).collect();
         insta::assert_snapshot!(lines.join("\n"));
+    }
+
+    #[test]
+    fn next_shows_each_rule_with_its_trigger_last_run_and_next_time() {
+        let text = r#"
+[[rule]]
+name = "reclaim-rust-targets"
+trigger = { every = "6h" }
+when = { power = "ac" }
+action = { exec = ["true"] }
+
+[[rule]]
+name = "nightly"
+trigger = { at = "03:00" }
+action = { exec = ["true"] }
+
+[[rule]]
+name = "inbox"
+trigger = { watch = ["~/Downloads", "/tmp/inbox"] }
+when = { power = "ac" }
+action = { exec = ["true"] }
+
+[[rule]]
+name = "hello"
+trigger = "login"
+action = { notify = "hi" }
+
+[[rule]]
+name = "tidy"
+trigger = "manual"
+when = { power = "ac" }
+action = { exec = ["true"] }
+"#;
+        let rules = crate::manifest::load_str("nap.toml", text)
+            .unwrap()
+            .into_config()
+            .rules;
+        let time = |text: &str| text.parse::<Timestamp>().unwrap();
+        let next = [
+            Next::At(time("2026-11-28T16:00:00Z")),
+            Next::Now,
+            Next::OnChange,
+            Next::AtLogin,
+            Next::Manual,
+        ];
+        let upcoming: Vec<Upcoming<'_>> = rules
+            .iter()
+            .zip(next)
+            .enumerate()
+            .map(|(index, (rule, next))| Upcoming {
+                rule,
+                last_start: (index == 0).then(|| time("2026-11-28T10:00:00Z")),
+                next,
+            })
+            .collect();
+        insta::assert_snapshot!(next_table(&upcoming, &TimeZone::UTC));
+        insta::assert_snapshot!(json::next(time("2026-11-28T12:00:00Z"), &upcoming));
     }
 }

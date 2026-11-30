@@ -53,6 +53,23 @@ pub struct Start {
     pub reason: RunReason,
 }
 
+/// When a rule will next be due, as [`Planner::next`] sees it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Next {
+    /// Due already: a running scheduler starts it at its next poll.
+    Now,
+    /// Due at this time.
+    At(Timestamp),
+    /// When something changes under its watched paths.
+    OnChange,
+    /// When the scheduler starts.
+    AtLogin,
+    /// Never by itself: only `nap run` starts it.
+    Manual,
+    /// No time can be worked out; only at the edge of representable time.
+    Unknown,
+}
+
 enum Due {
     Now,
     At(Timestamp),
@@ -150,6 +167,24 @@ impl Planner {
         }
         self.login_pending = false;
         poll
+    }
+
+    /// When `rule` will next be due after `now`, from what the planner
+    /// knows. Changes nothing: unlike [`Planner::poll`], asking does not
+    /// count as the rule starting.
+    pub fn next(&self, rule: &Rule, now: Timestamp, zone: &TimeZone) -> Next {
+        match &rule.trigger {
+            Trigger::Login => Next::AtLogin,
+            Trigger::Manual => Next::Manual,
+            Trigger::Watch(_) if !self.changed.contains_key(&rule.name) => Next::OnChange,
+            Trigger::Every(_) | Trigger::At(_) | Trigger::Watch(_) => {
+                match self.due(rule, now, zone) {
+                    Due::Now => Next::Now,
+                    Due::At(at) => Next::At(at),
+                    Due::Never => Next::Unknown,
+                }
+            }
+        }
     }
 
     fn due(&self, rule: &Rule, now: Timestamp, zone: &TimeZone) -> Due {
@@ -630,5 +665,63 @@ mod tests {
             [("hourly", RunReason::Every), ("hello", RunReason::Login)]
         );
         assert_eq!(poll.wake_at, Some(at("2026-11-28T13:00:00Z")));
+    }
+
+    #[test]
+    fn next_says_when_each_kind_of_rule_is_due_and_changes_nothing() {
+        let rules = rules(&[
+            ("sweep", r#"{ every = "6h" }"#),
+            ("nightly", r#"{ at = "03:00" }"#),
+            ("fresh", r#"{ every = "1h" }"#),
+            ("inbox", r#"{ watch = ["/tmp"] }"#),
+            ("hello", r#""login""#),
+            ("byhand", r#""manual""#),
+        ]);
+        let mut planner = Planner::new();
+        planner.observe(&[
+            started("sweep", at("2026-11-28T10:00:00Z")),
+            started("nightly", at("2026-11-28T03:00:00Z")),
+        ]);
+        let now = at("2026-11-28T12:00:00Z");
+        let next: Vec<Next> = rules
+            .iter()
+            .map(|rule| planner.next(rule, now, &utc()))
+            .collect();
+        assert_eq!(
+            next,
+            [
+                Next::At(at("2026-11-28T16:00:00Z")),
+                Next::At(at("2026-11-29T03:00:00Z")),
+                // Never ran: due at once.
+                Next::Now,
+                Next::OnChange,
+                Next::AtLogin,
+                Next::Manual,
+            ]
+        );
+
+        // Asking is not starting: the rule that never ran is still due, and
+        // a poll still starts the login rule.
+        assert_eq!(planner.next(&rules[2], now, &utc()), Next::Now);
+        let poll = planner.poll(&rules, now, &utc());
+        assert_eq!(
+            starts(&poll, &rules),
+            [("fresh", RunReason::Every), ("hello", RunReason::Login)]
+        );
+    }
+
+    #[test]
+    fn next_counts_the_quiet_period_after_a_change() {
+        let rules = rules(&[("inbox", r#"{ watch = ["/tmp"] }"#)]);
+        let mut planner = Planner::new();
+        planner.path_changed(&name("inbox"), at("2026-11-28T12:00:00Z"));
+        assert_eq!(
+            planner.next(&rules[0], at("2026-11-28T12:00:01Z"), &utc()),
+            Next::At(at("2026-11-28T12:00:02Z"))
+        );
+        assert_eq!(
+            planner.next(&rules[0], at("2026-11-28T12:00:05Z"), &utc()),
+            Next::Now
+        );
     }
 }

@@ -52,6 +52,9 @@ impl Cli {
                 commands::history::execute(&files, rule.as_deref(), json)
             }
             Command::Service { action } => commands::service::execute(&action, &files, env),
+            Command::Next { rule, json } => {
+                commands::next::execute(&files, env, rule.as_deref(), json)
+            }
             Command::Schema => commands::schema::execute(),
         };
         result.unwrap_or_else(|error| {
@@ -109,6 +112,17 @@ enum Command {
         rule: Option<String>,
         /// Print the runs as JSON Lines, one record per line, as the history
         /// file stores them.
+        #[arg(long)]
+        json: bool,
+    },
+    /// Show when each rule last ran and when it is next due.
+    ///
+    /// Times are what a running scheduler would go by; `nap service status`
+    /// says whether one is running.
+    Next {
+        /// Only show this rule.
+        rule: Option<String>,
+        /// Print the result as JSON on standard output.
         #[arg(long)]
         json: bool,
     },

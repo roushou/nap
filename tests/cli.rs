@@ -1524,3 +1524,73 @@ fn history_json_prints_the_records_as_stored() {
         serde_json::json!({ "status": "failed", "exit_code": 1 })
     );
 }
+
+#[test]
+fn next_says_when_each_rule_is_due_from_its_last_run() {
+    let sandbox = Sandbox::new();
+    let before = run(sandbox.nap_with_config().args(["next", "--json"]));
+    assert_eq!((before.code, before.stderr.as_str()), (Some(0), ""));
+    let report = json(&before.stdout);
+    let next: Vec<(&str, &serde_json::Value)> = report["rules"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|rule| (rule["rule"].as_str().unwrap(), &rule["next"]))
+        .collect();
+    assert_eq!(
+        next,
+        [
+            ("tidy", &"now".into()),
+            ("hello", &"at_login".into()),
+            ("fails", &"manual".into()),
+            ("slow", &"manual".into()),
+            ("waits", &"manual".into()),
+        ]
+    );
+    assert_eq!(
+        report["rules"][0]["trigger"],
+        serde_json::json!({ "every": "6h" })
+    );
+    assert!(report["rules"][0].get("last_start").is_none());
+
+    // A run by hand counts: the next one is due one interval later.
+    run(sandbox.nap_with_config().args(["run", "tidy"]));
+    let started = sandbox.history_lines()[0]["started_at"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let after = run(sandbox.nap_with_config().args(["next", "tidy", "--json"]));
+    let report = json(&after.stdout);
+    assert_eq!(report["rules"].as_array().unwrap().len(), 1);
+    assert_eq!(report["rules"][0]["last_start"], started.as_str());
+    let due: jiff::Timestamp = report["rules"][0]["next"]["at"]
+        .as_str()
+        .unwrap()
+        .parse()
+        .unwrap();
+    let started: jiff::Timestamp = started.parse().unwrap();
+    assert_eq!(
+        due.duration_since(started),
+        jiff::SignedDuration::from_hours(6)
+    );
+
+    // Nothing was run or recorded by asking.
+    assert_eq!(sandbox.history_lines().len(), 1);
+
+    let text = run(sandbox.nap_with_config().arg("next"));
+    assert_eq!((text.code, text.stderr.as_str()), (Some(0), ""));
+    let first = text.stdout.lines().next().unwrap();
+    assert_eq!(
+        first.split_whitespace().collect::<Vec<_>>(),
+        ["RULE", "TRIGGER", "LAST", "RUN", "NEXT"]
+    );
+    assert!(text.stdout.contains("only by `nap run`"), "{}", text.stdout);
+
+    let unknown = run(sandbox.nap_with_config().args(["next", "nope"]));
+    assert_eq!(unknown.code, Some(1));
+    assert!(
+        unknown.stderr.contains("no rule named `nope`"),
+        "{}",
+        unknown.stderr
+    );
+}

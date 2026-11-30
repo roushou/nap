@@ -78,7 +78,7 @@ The JSON Schema is generated from the same types with `schemars`, so schema and 
 
 ## Scheduling
 
-`engine::Planner` is a pure state machine. It is told the current time and what has happened (past runs from the history, runs finishing, paths changing) and returns which rules to start, which were skipped because they are still running, and when to poll again. It reads no clock and starts nothing, so every trigger rule is tested with fixed times, including sleep gaps, clock changes and time zone transitions.
+`engine::Planner` is a pure state machine. It is told the current time and what has happened (past runs from the history, runs finishing, paths changing) and returns which rules to start, which were skipped because they are still running, and when to poll again. `Planner::next` answers when a rule is next due without counting as a start, for `nap next`. It reads no clock and starts nothing, so every trigger rule is tested with fixed times, including sleep gaps, clock changes and time zone transitions.
 
 The daemon in `cli::commands::daemon` is the loop around it; see [Scheduling](scheduling.md#loop).
 

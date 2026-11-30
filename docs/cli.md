@@ -77,6 +77,22 @@ Unreadable lines in the history file are skipped and reported. The record format
 
 With `--json`, the runs are printed as JSON Lines: one record per line, exactly as the history file stores them, oldest first. No runs prints nothing.
 
+## `nap next [<rule>] [--json]`
+
+Shows, for every rule or for `<rule>`, its trigger, when it last started (local time zone) and when it is next due. The times are the ones a running scheduler goes by: they come from the history, so they count runs started by `nap run`. `nap next` starts nothing, does not evaluate `when`, and does not check that a scheduler is running; `nap service status` does that.
+
+| NEXT              | Meaning                                                                                             |
+| ----------------- | --------------------------------------------------------------------------------------------------- |
+| a time            | An `every` or `at` rule's next turn, or a `watch` rule's once its paths have been quiet             |
+| `now`             | Due already, for instance an `every` or `at` rule that has never run: a scheduler starts it at once |
+| `on change`       | A `watch` rule: when something changes under its paths                                              |
+| `at login`        | A `login` rule: when the scheduler starts                                                           |
+| only by `nap run` | A `manual` rule                                                                                     |
+
+``, if \``when\` holds``is added for a rule with a``when`: the scheduler skips that turn if the condition does not hold then. See [Scheduling](scheduling.md#triggers).
+
+With `--json`, see [Next](#next).
+
 ## `nap schema`
 
 Prints the JSON Schema of the config, generated from the config types. See [Loading](configuration.md#loading).
@@ -157,6 +173,40 @@ From `nap run <rule> --dry-run --json`:
 | `when`     | Rules with `when` only: whether it holds right now (`nap run` ignores it; the scheduler would not)                                                       |
 
 A condition (`when`, `until`) is `{ "holds", "checks" }`, or `{ "error" }` when a fact cannot be read. Each check has `text`, which says what was tested and what was found, `holds`, and for a group (`any of`, `all of`, `not`) its `parts`. For a `for-each` rule the `exec` has no `cwd`: it runs in each item.
+
+### Next
+
+From `nap next --json`:
+
+```json
+{
+  "now": "2026-11-28T12:00:00Z",
+  "rules": [
+    {
+      "rule": "reclaim-rust-targets",
+      "trigger": { "every": "6h" },
+      "conditional": true,
+      "last_start": "2026-11-28T10:00:00Z",
+      "next": { "at": "2026-11-28T16:00:00Z" }
+    },
+    {
+      "rule": "hello",
+      "trigger": "login",
+      "conditional": false,
+      "next": "at_login"
+    }
+  ]
+}
+```
+
+| Key           | Value                                                                                                           |
+| ------------- | --------------------------------------------------------------------------------------------------------------- |
+| `now`         | The time the answer is for, RFC 3339, UTC                                                                       |
+| `rule`        | Rule name                                                                                                       |
+| `trigger`     | The trigger as written in the config                                                                            |
+| `conditional` | Whether the rule has a `when`, which must hold for a turn to run                                                |
+| `last_start`  | When it last started, RFC 3339, UTC; left out if it never ran                                                   |
+| `next`        | `"now"`, `{ "at": time }`, `"on_change"`, `"at_login"`, `"manual"`, or `"unknown"` if no time can be worked out |
 
 ## Files
 

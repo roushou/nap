@@ -1,0 +1,10 @@
+---
+source: src/cli/output/mod.rs
+expression: "next_table(&upcoming, &TimeZone::UTC)"
+---
+RULE                  TRIGGER                        LAST RUN             NEXT
+reclaim-rust-targets  every 6h                       2026-11-28 10:00:00  2026-11-28 16:00:00, if `when` holds
+nightly               at 03:00                       never                now
+inbox                 watch ~/Downloads, /tmp/inbox  never                on change, if `when` holds
+hello                 login                          never                at login
+tidy                  manual                         never                only by `nap run`

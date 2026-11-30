@@ -9,13 +9,16 @@
 use std::collections::BTreeMap;
 use std::time::Duration;
 
+use jiff::Timestamp;
 use serde::Serialize;
 
 use crate::engine::{
-    Check, CommandSpec, Evaluation, FactError, ItemError, Notification, Planned, RunRecord,
+    Check, CommandSpec, Evaluation, FactError, ItemError, Next, Notification, Planned, RunRecord,
     Selection,
 };
-use crate::manifest::ConfigDiagnostic;
+use crate::manifest::{ConfigDiagnostic, Trigger};
+
+use super::Upcoming;
 
 /// `nap check` on a config with nothing wrong.
 pub fn valid(file: &str, rules: usize) -> String {
@@ -99,6 +102,30 @@ pub fn dry_run_for_each(
         actions: vec![ActionReport::Exec(CommandReport::from(command))],
         for_each: Some(for_each),
         when: condition.map(ConditionReport::from),
+    })
+}
+
+/// When each rule last ran and is next due, as of `now`.
+pub fn next(now: Timestamp, rules: &[Upcoming<'_>]) -> String {
+    document(&NextReport {
+        now,
+        rules: rules
+            .iter()
+            .map(|upcoming| UpcomingReport {
+                rule: upcoming.rule.name.as_str(),
+                trigger: &upcoming.rule.trigger,
+                conditional: upcoming.rule.when.is_some(),
+                last_start: upcoming.last_start,
+                next: match upcoming.next {
+                    Next::Now => NextDue::Now,
+                    Next::At(at) => NextDue::At(at),
+                    Next::OnChange => NextDue::OnChange,
+                    Next::AtLogin => NextDue::AtLogin,
+                    Next::Manual => NextDue::Manual,
+                    Next::Unknown => NextDue::Unknown,
+                },
+            })
+            .collect(),
     })
 }
 
@@ -288,4 +315,34 @@ impl From<&Check> for PartReport {
             parts: check.parts.iter().map(Self::from).collect(),
         }
     }
+}
+
+#[derive(Serialize)]
+struct NextReport<'a> {
+    now: Timestamp,
+    rules: Vec<UpcomingReport<'a>>,
+}
+
+#[derive(Serialize)]
+struct UpcomingReport<'a> {
+    rule: &'a str,
+    /// As written in the config: `{ "every": "6h" }`, `"login"`.
+    trigger: &'a Trigger,
+    /// Whether the rule has a `when`, which must hold for it to run.
+    conditional: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    last_start: Option<Timestamp>,
+    next: NextDue,
+}
+
+/// Externally tagged: `"now"`, `{ "at": "…" }`, `"on_change"`.
+#[derive(Serialize)]
+#[serde(rename_all = "snake_case")]
+enum NextDue {
+    Now,
+    At(Timestamp),
+    OnChange,
+    AtLogin,
+    Manual,
+    Unknown,
 }

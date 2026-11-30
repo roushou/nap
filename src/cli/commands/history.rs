@@ -5,33 +5,13 @@ use std::process::ExitCode;
 use jiff::tz::TimeZone;
 
 use crate::cli::output;
-use crate::engine::{HistoryStore, JsonlHistory, RunRecord};
+use crate::engine::RunRecord;
 use crate::files::Files;
 
 /// Shows past runs, of every rule or of one.
 pub fn execute(files: &Files, rule: Option<&str>, json: bool) -> anyhow::Result<ExitCode> {
-    let store = JsonlHistory::new(files.history()?);
-    let history = store.read()?;
-    if !history.malformed_lines.is_empty() {
-        let lines: Vec<String> = history
-            .malformed_lines
-            .iter()
-            .map(usize::to_string)
-            .collect();
-        let (noun, verb) = if lines.len() == 1 {
-            ("line", "is")
-        } else {
-            ("lines", "are")
-        };
-        eprintln!(
-            "warning: skipped {noun} {} of `{}`, which {verb} not valid history",
-            lines.join(", "),
-            store.path().display()
-        );
-    }
-
+    let history = super::read_history(files)?;
     let records: Vec<&RunRecord> = history
-        .records
         .iter()
         .filter(|record| rule.is_none_or(|rule| record.rule.as_str() == rule))
         .collect();

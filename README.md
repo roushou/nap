@@ -37,6 +37,7 @@ nap check                    # validate the config
 nap run <rule> --dry-run     # show what a rule would do
 nap run <rule>               # run a rule now
 nap service install          # run the scheduler at login
+nap next                     # show when each rule is next due
 nap history                  # show past runs
 ```
 

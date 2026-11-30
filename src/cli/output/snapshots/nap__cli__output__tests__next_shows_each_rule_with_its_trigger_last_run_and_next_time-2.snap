@@ -1,0 +1,51 @@
+---
+source: src/cli/output/mod.rs
+expression: "json::next(time(\"2026-11-28T12:00:00Z\"), &upcoming)"
+---
+{
+  "now": "2026-11-28T12:00:00Z",
+  "rules": [
+    {
+      "rule": "reclaim-rust-targets",
+      "trigger": {
+        "every": "6h"
+      },
+      "conditional": true,
+      "last_start": "2026-11-28T10:00:00Z",
+      "next": {
+        "at": "2026-11-28T16:00:00Z"
+      }
+    },
+    {
+      "rule": "nightly",
+      "trigger": {
+        "at": "03:00"
+      },
+      "conditional": false,
+      "next": "now"
+    },
+    {
+      "rule": "inbox",
+      "trigger": {
+        "watch": [
+          "~/Downloads",
+          "/tmp/inbox"
+        ]
+      },
+      "conditional": true,
+      "next": "on_change"
+    },
+    {
+      "rule": "hello",
+      "trigger": "login",
+      "conditional": false,
+      "next": "at_login"
+    },
+    {
+      "rule": "tidy",
+      "trigger": "manual",
+      "conditional": true,
+      "next": "manual"
+    }
+  ]
+}

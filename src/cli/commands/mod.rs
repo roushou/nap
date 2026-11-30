@@ -4,6 +4,7 @@
 pub mod check;
 pub mod daemon;
 pub mod history;
+pub mod next;
 pub mod run;
 pub mod schema;
 pub mod service;
@@ -14,6 +15,7 @@ use std::process::ExitCode;
 use anyhow::Context;
 
 use crate::cli::output;
+use crate::engine::{HistoryStore, JsonlHistory, RunRecord};
 use crate::env::Env;
 use crate::files::Files;
 use crate::manifest::{ConfigDiagnostic, LoadError, LoadedConfig};
@@ -49,6 +51,31 @@ fn fail(
     eprint!("{}", output::diagnostics::render(diagnostics, color));
     eprintln!("error: `{file}` has {count} {noun}");
     Ok(ExitCode::FAILURE)
+}
+
+/// Reads the history, warning on stderr about lines that are not valid
+/// history.
+fn read_history(files: &Files) -> anyhow::Result<Vec<RunRecord>> {
+    let store = JsonlHistory::new(files.history()?);
+    let history = store.read()?;
+    if !history.malformed_lines.is_empty() {
+        let lines: Vec<String> = history
+            .malformed_lines
+            .iter()
+            .map(usize::to_string)
+            .collect();
+        let (noun, verb) = if lines.len() == 1 {
+            ("line", "is")
+        } else {
+            ("lines", "are")
+        };
+        eprintln!(
+            "warning: skipped {noun} {} of `{}`, which {verb} not valid history",
+            lines.join(", "),
+            store.path().display()
+        );
+    }
+    Ok(history.records)
 }
 
 /// Writes to stdout, treating a closed pipe (`nap history | head`) as
