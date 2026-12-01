@@ -13,6 +13,8 @@ mod lock;
 mod notify;
 mod process;
 mod service;
+#[cfg(test)]
+mod test_support;
 mod watch;
 
 pub use confirm::PendingConfirmations;

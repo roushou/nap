@@ -140,7 +140,7 @@ fn read_sysfs(directory: &Path) -> PowerSource {
 
 #[cfg(test)]
 mod tests {
-    use std::os::unix::fs::PermissionsExt;
+    use crate::platform::test_support::write_script;
 
     use tempfile::TempDir;
 
@@ -185,8 +185,7 @@ mod tests {
     /// A stand-in for `pmset` that prints `output`.
     fn fake_pmset(directory: &TempDir, output: &str) -> PathBuf {
         let path = directory.path().join("pmset");
-        fs::write(&path, format!("#!/bin/sh\nprintf '%s\\n' \"{output}\"\n")).unwrap();
-        fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
+        write_script(&path, &format!("printf '%s\\n' \"{output}\""));
         path
     }
 

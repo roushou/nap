@@ -116,8 +116,8 @@ impl Notifier for ToolNotifier {
 
 #[cfg(test)]
 mod tests {
+    use crate::platform::test_support::write_script;
     use std::fs;
-    use std::os::unix::fs::PermissionsExt;
 
     use tempfile::TempDir;
 
@@ -134,8 +134,7 @@ mod tests {
     /// anything.
     fn fake_tool(directory: &TempDir, script: &str) -> PathBuf {
         let path = directory.path().join("fake-notifier");
-        fs::write(&path, format!("#!/bin/sh\n{script}\n")).unwrap();
-        fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
+        write_script(&path, script);
         path
     }
 
